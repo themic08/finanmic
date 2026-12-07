@@ -1,7 +1,12 @@
 import os
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
+
+
+BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v1"
 
 
 class Command(BaseCommand):
@@ -14,11 +19,19 @@ class Command(BaseCommand):
             raise CommandError("Configura INITIAL_ADMIN_USERNAME e INITIAL_ADMIN_PASSWORD.")
 
         user_model = get_user_model()
-        if user_model.objects.filter(is_superuser=True).exists():
-            self.stdout.write("Ya existe una cuenta administradora; no se realizaron cambios.")
-            return
-        if user_model.objects.filter(username=username).exists():
-            raise CommandError(f"El usuario {username!r} ya existe y no es administrador.")
+        with transaction.atomic():
+            if Group.objects.filter(name=BOOTSTRAP_MARKER).exists():
+                self.stdout.write("La cuenta administradora inicial ya fue configurada.")
+                return
 
-        user_model.objects.create_superuser(username=username, password=password)
-        self.stdout.write("Cuenta administradora inicial creada.")
+            user = user_model.objects.filter(username=username).first()
+            if user is None:
+                user = user_model(username=username)
+            user.set_password(password)
+            user.is_staff = True
+            user.is_superuser = True
+            user.is_active = True
+            user.save()
+            Group.objects.create(name=BOOTSTRAP_MARKER)
+
+        self.stdout.write("Cuenta administradora inicial configurada.")
