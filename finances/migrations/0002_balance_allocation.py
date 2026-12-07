@@ -14,8 +14,7 @@ class Migration(migrations.Migration):
                 decimal_places=2,
                 default=Decimal("0.00"),
                 max_digits=12,
-                validators=[MinValueValidator(Decimal("0.00"))]
-
+                validators=[MinValueValidator(Decimal("0.00"))],
                 verbose_name="saldo asignado",
             ),
         ),
