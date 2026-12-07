@@ -7,7 +7,7 @@ from django.db import transaction
 from axes.utils import reset
 
 
-BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v3"
+BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v4"
 
 
 class Command(BaseCommand):
@@ -34,6 +34,9 @@ class Command(BaseCommand):
             user.is_superuser = True
             user.is_active = True
             user.save()
+            user.refresh_from_db()
+            if not user.check_password(password):
+                raise CommandError("No se pudo verificar la clave administradora guardada.")
             Group.objects.create(name=BOOTSTRAP_MARKER)
 
         self.stdout.write("Cuenta administradora inicial configurada.")
