@@ -2,8 +2,10 @@ from datetime import date
 from decimal import Decimal
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.forms import modelformset_factory
 from .forms import ProjectForm, ItemForm, MovementForm
 from .models import Project, FinancialItem, FinancialMovement
 
@@ -106,14 +108,32 @@ def movements(request):
 
 @login_required
 def movement_create(request):
-    form = MovementForm(request.POST or None, user=request.user)
-    if form.is_valid():
-        movement = form.save(commit=False)
-        movement.created_by = request.user
-        movement.save()
-        messages.success(request, "Movimiento registrado.")
-        return redirect("movements")
-    return render(request, "finances/form.html", {"form": form, "title": "Registrar movimiento"})
+    movement_formset = modelformset_factory(
+        FinancialMovement, form=MovementForm, extra=3, can_delete=True,
+        max_num=30, validate_max=True, absolute_max=50,
+    )
+    formset = movement_formset(
+        request.POST or None,
+        queryset=FinancialMovement.objects.none(),
+        form_kwargs={"user": request.user},
+    )
+    formset_error = None
+    if request.method == "POST" and formset.is_valid():
+        movements_to_save = formset.save(commit=False)
+        if not movements_to_save:
+            formset_error = "Completa al menos una fila antes de guardar."
+        else:
+            with transaction.atomic():
+                for movement in movements_to_save:
+                    movement.created_by = request.user
+                    movement.save()
+            messages.success(request, f"Se registraron {len(movements_to_save)} movimientos.")
+            return redirect("movements")
+    return render(request, "finances/movement_bulk_form.html", {
+        "formset": formset,
+        "formset_error": formset_error,
+        "title": "Registrar movimientos",
+    })
 
 @login_required
 def movement_edit(request, movement_id):
