@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     buildCommand: pip install -r requirements.txt && python manage.py migrate && python manage.py provision_initial_admin && python manage.py collectstatic --noinput
-    startCommand: gunicorn finanmic.wsgi:application
+    startCommand: python manage.py migrate && python manage.py provision_initial_admin && gunicorn finanmic.wsgi:application
     healthCheckPath: /accounts/login/
     initialDeployHook: python manage.py provision_initial_admin
     envVars:
