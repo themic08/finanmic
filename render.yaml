@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: mis-finanzas
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
+    startCommand: gunicorn finanmic.wsgi:application
+    healthCheckPath: /accounts/login/
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mis-finanzas-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: WEB_CONCURRENCY
+        value: "2"
+databases:
+  - name: mis-finanzas-db
+    databaseName: mis_finanzas
+    user: mis_finanzas

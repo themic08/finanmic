@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Mis Finanzas{% endblock %}</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body{background:#f5f7fa;color:#1f2937}.navbar-brand{font-weight:700}.card{border:0;box-shadow:0 2px 12px #172b4d0b;border-radius:16px}.money{font-variant-numeric:tabular-nums}.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #e5e7eb;z-index:10}.bottom-nav a{color:#596579;text-decoration:none;font-size:.78rem;padding:.7rem .2rem}.bottom-nav a:hover{color:#176b55}.page-content{padding-bottom:90px}.progress{height:8px}.amount-positive{color:#13805c}.amount-negative{color:#c43f45}@media(min-width:768px){.bottom-nav{display:none}.page-content{padding-bottom:2rem}}
+  </style>
+</head>
+<body>
+<nav class="navbar navbar-expand-md bg-white border-bottom sticky-top"><div class="container">
+  <a class="navbar-brand text-success" href="{% url 'dashboard' %}">Mis Finanzas</a>
+  {% if user.is_authenticated %}<button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+  <div class="collapse navbar-collapse" id="nav"><div class="navbar-nav ms-auto align-items-md-center gap-md-3">
+    <a class="nav-link" href="{% url 'dashboard' %}">Inicio</a><a class="nav-link" href="{% url 'projects' %}">Proyectos</a><a class="nav-link" href="{% url 'movements' %}">Movimientos</a>
+    <a class="nav-link" href="{% url 'password_change' %}">Cambiar contraseña</a>{% if user.is_staff %}<a class="nav-link" href="{% url 'admin:index' %}">Administración</a>{% endif %}
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Salir</button></form>
+  </div></div>{% endif %}
+</div></nav>
+<main class="container py-4 page-content">
+  {% for message in messages %}<div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show">{{ message }}<button class="btn-close" data-bs-dismiss="alert"></button></div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+{% if user.is_authenticated %}<nav class="bottom-nav d-flex justify-content-around"><a href="{% url 'dashboard' %}">⌂<br>Inicio</a><a href="{% url 'projects' %}">▦<br>Proyectos</a><a href="{% url 'movements' %}">↕<br>Movimientos</a><a href="{% url 'password_change' %}">⚙<br>Ajustes</a></nav>{% endif %}
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+</body></html>

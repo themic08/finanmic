@@ -1,0 +1,135 @@
+from datetime import date
+from decimal import Decimal
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.db.models import Q
+from django.shortcuts import get_object_or_404, redirect, render
+from .forms import ProjectForm, ItemForm, MovementForm
+from .models import Project, FinancialItem, FinancialMovement
+
+def visible_projects(user, active=None):
+    projects = Project.objects.all()
+    if not user.is_superuser: projects = projects.filter(members=user)
+    if active is not None: projects = projects.filter(is_active=active)
+    return projects.distinct()
+
+def parse_date(value):
+    try: return date.fromisoformat(value) if value else None
+    except ValueError: return None
+
+@login_required
+def dashboard(request):
+    projects = visible_projects(request.user, True)
+    project = projects.filter(pk=request.GET.get("project")).first() if request.GET.get("project") else projects.first()
+    start, end = parse_date(request.GET.get("start")), parse_date(request.GET.get("end"))
+    period = project.totals(start, end) if project else {"income": Decimal("0"), "expense": Decimal("0"), "net": Decimal("0")}
+    items = project.items.filter(is_active=True).prefetch_related("movements") if project else []
+    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "start": start, "end": end})
+
+@login_required
+def projects(request):
+    return render(request, "finances/projects.html", {"projects": visible_projects(request.user)})
+
+@login_required
+def project_create(request):
+    form = ProjectForm(request.POST or None, user=request.user)
+    if form.is_valid():
+        project = form.save()
+        if not request.user.is_superuser: project.members.add(request.user)
+        messages.success(request, "Proyecto creado.")
+        return redirect("dashboard")
+    return render(request, "finances/form.html", {"form": form, "title": "Nuevo proyecto"})
+
+@login_required
+def project_edit(request, project_id):
+    project = get_object_or_404(visible_projects(request.user), pk=project_id)
+    form = ProjectForm(request.POST or None, instance=project, user=request.user)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Proyecto actualizado.")
+        return redirect("projects")
+    return render(request, "finances/form.html", {"form": form, "title": "Editar proyecto"})
+
+@login_required
+def project_archive(request, project_id):
+    project = get_object_or_404(visible_projects(request.user), pk=project_id)
+    if request.method == "POST":
+        project.is_active = False
+        project.save(update_fields=["is_active", "updated_at"])
+        messages.success(request, "Proyecto archivado.")
+    return redirect("projects")
+
+@login_required
+def item_create(request):
+    form = ItemForm(request.POST or None, user=request.user)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Ítem creado.")
+        return redirect("dashboard")
+    return render(request, "finances/form.html", {"form": form, "title": "Nuevo ítem"})
+
+@login_required
+def item_edit(request, item_id):
+    item = get_object_or_404(FinancialItem, pk=item_id, project__in=visible_projects(request.user))
+    form = ItemForm(request.POST or None, instance=item, user=request.user)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Ítem actualizado.")
+        return redirect("dashboard")
+    return render(request, "finances/form.html", {"form": form, "title": "Editar ítem"})
+
+@login_required
+def item_archive(request, item_id):
+    item = get_object_or_404(FinancialItem, pk=item_id, project__in=visible_projects(request.user))
+    if request.method == "POST":
+        item.is_active = False
+        item.save(update_fields=["is_active", "updated_at"])
+        messages.success(request, "Ítem desactivado.")
+    return redirect("dashboard")
+
+def movement_queryset(user):
+    movements = FinancialMovement.objects.select_related("item", "item__project", "created_by")
+    if not user.is_superuser: movements = movements.filter(item__project__members=user)
+    return movements
+
+@login_required
+def movements(request):
+    qs = movement_queryset(request.user)
+    project_id = request.GET.get("project")
+    if project_id: qs = qs.filter(item__project_id=project_id)
+    start, end = parse_date(request.GET.get("start")), parse_date(request.GET.get("end"))
+    if start: qs = qs.filter(movement_date__gte=start)
+    if end: qs = qs.filter(movement_date__lte=end)
+    term = request.GET.get("q", "").strip()
+    if term: qs = qs.filter(Q(description__icontains=term) | Q(item__name__icontains=term))
+    return render(request, "finances/movements.html", {"movements": qs[:200], "projects": visible_projects(request.user), "selected_project": project_id, "start": start, "end": end, "term": term})
+
+@login_required
+def movement_create(request):
+    form = MovementForm(request.POST or None, user=request.user)
+    if form.is_valid():
+        movement = form.save(commit=False)
+        movement.created_by = request.user
+        movement.save()
+        messages.success(request, "Movimiento registrado.")
+        return redirect("movements")
+    return render(request, "finances/form.html", {"form": form, "title": "Registrar movimiento"})
+
+@login_required
+def movement_edit(request, movement_id):
+    movement = get_object_or_404(movement_queryset(request.user), pk=movement_id)
+    form = MovementForm(request.POST or None, instance=movement, user=request.user)
+    if form.is_valid():
+        form.save()
+        messages.success(request, "Movimiento actualizado.")
+        return redirect("movements")
+    return render(request, "finances/form.html", {"form": form, "title": "Editar movimiento"})
+
+@login_required
+def movement_delete(request, movement_id):
+    movement = get_object_or_404(movement_queryset(request.user), pk=movement_id)
+    if request.method == "POST":
+        movement.delete()
+        messages.success(request, "Movimiento eliminado.")
+        return redirect("movements")
+    return render(request, "finances/confirm_delete.html", {"object": movement})
