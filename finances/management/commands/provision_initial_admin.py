@@ -4,9 +4,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
+from axes.utils import reset
 
 
-BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v1"
+BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v2"
 
 
 class Command(BaseCommand):
@@ -24,6 +25,7 @@ class Command(BaseCommand):
                 self.stdout.write("La cuenta administradora inicial ya fue configurada.")
                 return
 
+            reset()
             user = user_model.objects.filter(username=username).first()
             if user is None:
                 user = user_model(username=username)
