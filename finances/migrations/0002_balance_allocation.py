@@ -18,4 +18,4 @@ class Migration(migrations.Migration):
                 verbose_name="saldo asignado",
             ),
         ),
-    ],
+    ]
