@@ -107,12 +107,18 @@ def movements(request):
     qs = movement_queryset(request.user)
     project_id = request.GET.get("project")
     if project_id: qs = qs.filter(item__project_id=project_id)
+    items = FinancialItem.objects.filter(is_active=True, project__is_active=True)
+    if not request.user.is_superuser: items = items.filter(project__members=request.user)
+    if project_id: items = items.filter(project_id=project_id)
+    items = items.select_related("project").order_by("project__name", "name")
+    selected_item = items.filter(pk=request.GET.get("item")).first() if request.GET.get("item") else None
+    if selected_item: qs = qs.filter(item_id=selected_item.pk)
     start, end = parse_date(request.GET.get("start")), parse_date(request.GET.get("end"))
     if start: qs = qs.filter(movement_date__gte=start)
     if end: qs = qs.filter(movement_date__lte=end)
     term = request.GET.get("q", "").strip()
     if term: qs = qs.filter(Q(description__icontains=term) | Q(item__name__icontains=term))
-    return render(request, "finances/movements.html", {"movements": qs[:200], "projects": visible_projects(request.user), "selected_project": project_id, "start": start, "end": end, "term": term})
+    return render(request, "finances/movements.html", {"movements": qs[:200], "projects": visible_projects(request.user), "items": items, "selected_item": selected_item, "selected_project": project_id, "start": start, "end": end, "term": term})
 
 @login_required
 def movement_create(request):
