@@ -7,7 +7,7 @@ from django.db import transaction
 from axes.utils import reset
 
 
-BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v2"
+BOOTSTRAP_MARKER = "finanmic-initial-admin-provisioned-v3"
 
 
 class Command(BaseCommand):
