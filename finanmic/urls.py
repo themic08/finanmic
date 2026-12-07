@@ -16,6 +16,7 @@ urlpatterns = [
     path("items/nuevo/", views.item_create, name="item_create"),
     path("items/<int:item_id>/editar/", views.item_edit, name="item_edit"),
     path("items/<int:item_id>/desactivar/", views.item_archive, name="item_archive"),
+    path("proyectos/<int:project_id>/reparto/", views.balance_distribution, name="balance_distribution"),
     path("movimientos/", views.movements, name="movements"),
     path("movimientos/nuevo/", views.movement_create, name="movement_create"),
     path("movimientos/<int:movement_id>/editar/", views.movement_edit, name="movement_edit"),
