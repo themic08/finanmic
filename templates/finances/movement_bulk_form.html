@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · Mis Finanzas{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ title }}</h1>
+    <p class="text-secondary mb-0">Agrega varios ingresos o gastos y guárdalos juntos. La fecha de cada fila inicia en hoy.</p>
+  </div>
+  <a href="{% url 'movements' %}" class="btn btn-light">Volver</a>
+</div>
+
+<form method="post" id="movement-formset">
+  {% csrf_token %}
+  {{ formset.management_form }}
+  {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
+  {% if formset_error %}<div class="alert alert-warning">{{ formset_error }}</div>{% endif %}
+  <div id="movement-rows" class="d-grid gap-3">
+    {% for form in formset %}
+      <section class="card p-3 p-md-4 movement-row">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 class="h6 mb-0">Movimiento <span class="row-number">{{ forloop.counter }}</span></h2>
+          <div class="d-none">{{ form.DELETE }}</div>
+          <button type="button" class="btn btn-sm btn-outline-danger remove-row">Quitar</button>
+        </div>
+        {{ form.id }}
+        {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+        <div class="row g-3">
+          <div class="col-12 col-md-6"><label class="form-label" for="{{ form.item.id_for_label }}">Ítem</label>{{ form.item }}{% for error in form.item.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+          <div class="col-12 col-md-6"><label class="form-label" for="{{ form.description.id_for_label }}">Descripción</label>{{ form.description }}{% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+          <div class="col-6 col-md-3"><label class="form-label" for="{{ form.amount.id_for_label }}">Valor ($)</label>{{ form.amount }}{% for error in form.amount.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+          <div class="col-6 col-md-3"><label class="form-label" for="{{ form.movement_date.id_for_label }}">Fecha</label>{{ form.movement_date }}{% for error in form.movement_date.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+          <div class="col-12 col-md-3"><label class="form-label" for="{{ form.payment_method.id_for_label }}">Medio de pago</label>{{ form.payment_method }}{% for error in form.payment_method.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+          <div class="col-12 col-md-3"><label class="form-label" for="{{ form.notes.id_for_label }}">Observación (opcional)</label>{{ form.notes }}{% for error in form.notes.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+        </div>
+      </section>
+    {% endfor %}
+  </div>
+  <template id="empty-row-template">
+    <section class="card p-3 p-md-4 movement-row">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 class="h6 mb-0">Movimiento <span class="row-number"></span></h2>
+        <div class="d-none">{{ formset.empty_form.DELETE }}</div>
+        <button type="button" class="btn btn-sm btn-outline-danger remove-row">Quitar</button>
+      </div>
+      {{ formset.empty_form.id }}
+      <div class="row g-3">
+        <div class="col-12 col-md-6"><label class="form-label" for="{{ formset.empty_form.item.id_for_label }}">Ítem</label>{{ formset.empty_form.item }}</div>
+        <div class="col-12 col-md-6"><label class="form-label" for="{{ formset.empty_form.description.id_for_label }}">Descripción</label>{{ formset.empty_form.description }}</div>
+        <div class="col-6 col-md-3"><label class="form-label" for="{{ formset.empty_form.amount.id_for_label }}">Valor ($)</label>{{ formset.empty_form.amount }}</div>
+        <div class="col-6 col-md-3"><label class="form-label" for="{{ formset.empty_form.movement_date.id_for_label }}">Fecha</label>{{ formset.empty_form.movement_date }}</div>
+        <div class="col-12 col-md-3"><label class="form-label" for="{{ formset.empty_form.payment_method.id_for_label }}">Medio de pago</label>{{ formset.empty_form.payment_method }}</div>
+        <div class="col-12 col-md-3"><label class="form-label" for="{{ formset.empty_form.notes.id_for_label }}">Observación (opcional)</label>{{ formset.empty_form.notes }}</div>
+      </div>
+    </section>
+  </template>
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <button type="button" class="btn btn-outline-success" id="add-row">+ Añadir otra fila</button>
+    <button type="submit" class="btn btn-success ms-md-auto">Guardar movimientos</button>
+  </div>
+  <div class="form-text mt-2">Puedes guardar hasta 30 movimientos a la vez. Las filas vacías se ignoran.</div>
+</form>
+<script>
+(() => {
+  const container = document.getElementById("movement-rows");
+  const totalForms = document.getElementById("id_form-TOTAL_FORMS");
+  const template = document.getElementById("empty-row-template");
+  const today = "{% now 'Y-m-d' %}";
+  const maxForms = 30;
+
+  function refreshRows() {
+    let visible = 0;
+    container.querySelectorAll(".movement-row").forEach((row) => {
+      const deleted = row.querySelector('input[name$="-DELETE"]');
+      if (deleted && deleted.checked) return;
+      visible += 1;
+      row.querySelector(".row-number").textContent = visible;
+    });
+    document.getElementById("add-row").disabled = Number(totalForms.value) >= maxForms;
+  }
+
+  document.getElementById("add-row").addEventListener("click", () => {
+    const index = Number(totalForms.value);
+    if (index >= maxForms) return;
+    const html = template.innerHTML.replaceAll("__prefix__", index);
+    container.insertAdjacentHTML("beforeend", html);
+    totalForms.value = index + 1;
+    const dateInput = container.querySelector(`#id_form-${index}-movement_date`);
+    if (dateInput) dateInput.value = today;
+    refreshRows();
+  });
+
+  container.addEventListener("click", (event) => {
+    const button = event.target.closest(".remove-row");
+    if (!button) return;
+    const row = button.closest(".movement-row");
+    const deleted = row.querySelector('input[name$="-DELETE"]');
+    if (deleted) deleted.checked = true;
+    row.classList.add("d-none");
+    refreshRows();
+  });
+
+  refreshRows();
+})();
+</script>
+{% endblock %}
