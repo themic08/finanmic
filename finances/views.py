@@ -25,8 +25,16 @@ def dashboard(request):
     project = projects.filter(pk=request.GET.get("project")).first() if request.GET.get("project") else projects.first()
     start, end = parse_date(request.GET.get("start")), parse_date(request.GET.get("end"))
     period = project.totals(start, end) if project else {"income": Decimal("0"), "expense": Decimal("0"), "net": Decimal("0")}
+    item_type = request.GET.get("item_type", "")
+    item_search = request.GET.get("item_search", "").strip()
     items = project.items.filter(is_active=True).prefetch_related("movements") if project else []
-    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "start": start, "end": end})
+    if item_type in (FinancialItem.INCOME, FinancialItem.EXPENSE):
+        items = items.filter(kind=item_type)
+    else:
+        item_type = ""
+    if item_search:
+        items = items.filter(name__icontains=item_search)
+    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
 
 @login_required
 def projects(request):
