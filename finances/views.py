@@ -67,6 +67,9 @@ def balance_distribution(request, project_id):
             messages.success(request, "Distribución del saldo guardada.")
             return redirect("balance_distribution", project_id=project.pk)
         allocations.update(submitted)
+        for item in items:
+            if item.pk in submitted:
+                item.balance_allocation = submitted[item.pk]
 
     total_allocated = sum(allocations.values(), Decimal("0.00"))
     return render(request, "finances/balance_distribution.html", {
