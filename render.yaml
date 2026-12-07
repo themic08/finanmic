@@ -2,9 +2,11 @@ services:
   - type: web
     name: mis-finanzas
     runtime: python
+    plan: free
     buildCommand: pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate
     startCommand: gunicorn finanmic.wsgi:application
     healthCheckPath: /accounts/login/
+    initialDeployHook: python manage.py provision_initial_admin
     envVars:
       - key: DATABASE_URL
         fromDatabase:
@@ -20,7 +22,12 @@ services:
         value: https://*.onrender.com
       - key: WEB_CONCURRENCY
         value: "2"
+      - key: INITIAL_ADMIN_USERNAME
+        value: admin
+      - key: INITIAL_ADMIN_PASSWORD
+        generateValue: true
 databases:
   - name: mis-finanzas-db
+    plan: free
     databaseName: mis_finanzas
     user: mis_finanzas
