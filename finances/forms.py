@@ -1,5 +1,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from .models import Project, FinancialItem, FinancialMovement
 
 class ProjectForm(forms.ModelForm):
@@ -39,6 +40,13 @@ class MovementForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.instance.pk and not self.is_bound:
+            self.initial.setdefault("movement_date", timezone.localdate())
         items = FinancialItem.objects.filter(is_active=True, project__is_active=True)
         if user and not user.is_superuser: items = items.filter(project__members=user)
         self.fields["item"].queryset = items.select_related("project").order_by("project__name", "name")
+        self.fields["item"].widget.attrs["class"] = "form-select"
+        for name in ("description", "amount", "movement_date"):
+            self.fields[name].widget.attrs["class"] = "form-control"
+        self.fields["payment_method"].widget.attrs["class"] = "form-select"
+        self.fields["notes"].widget.attrs.update({"class": "form-control", "rows": 2})
