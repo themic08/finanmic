@@ -66,6 +66,7 @@ class FinancialItem(models.Model):
     name = models.CharField("nombre", max_length=120)
     kind = models.CharField("tipo", max_length=8, choices=KIND_CHOICES)
     planned_amount = models.DecimalField("presupuesto o ingreso esperado", max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0.00"))])
+    balance_allocation = models.DecimalField("saldo asignado", max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=[MinValueValidator(Decimal("0.00"))])
     description = models.TextField("descripción", blank=True)
     is_active = models.BooleanField("activo", default=True)
     created_at = models.DateTimeField(auto_now_add=True)
