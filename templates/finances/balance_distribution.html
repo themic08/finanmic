@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Reparto del saldo · {{ project.name }}{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+  <div><h1 class="h3 mb-1">Reparto del saldo</h1><p class="text-secondary mb-0">{{ project.name }} · Define cuánto del saldo actual destinas a cada ítem.</p></div>
+  <a href="{% url 'dashboard' %}?project={{ project.id }}" class="btn btn-light">Volver al proyecto</a>
+</div>
+<div class="row g-3 mb-4">
+  <div class="col-12 col-md-4"><div class="card p-3 h-100"><div class="small text-secondary">Saldo actual del proyecto</div><div class="fs-4 fw-bold money">${{ project.current_balance|floatformat:2 }}</div></div></div>
+  <div class="col-12 col-md-4"><div class="card p-3 h-100"><div class="small text-secondary">Distribuido entre ítems</div><div class="fs-4 fw-bold money">${{ total_allocated|floatformat:2 }}</div></div></div>
+  <div class="col-12 col-md-4"><div class="card p-3 h-100"><div class="small text-secondary">Sin distribuir</div><div class="fs-4 fw-bold money {% if unallocated < 0 %}amount-negative{% else %}amount-positive{% endif %}">${{ unallocated|floatformat:2 }}</div></div></div>
+</div>
+<p class="text-secondary">Este reparto organiza el saldo disponible; no crea movimientos ni cambia el saldo del proyecto.</p>
+{% for error in errors %}<div class="alert alert-danger">{{ error }}</div>{% endfor %}
+<form method="post" class="card p-3 p-md-4">
+  {% csrf_token %}
+  {% for item in items %}
+  <div class="row g-2 align-items-center py-2 border-bottom">
+    <div class="col"><div class="fw-semibold">{{ item.name }}</div><div class="small text-secondary">{{ item.get_kind_display }}{% if not item.is_active %} · Inactivo{% endif %}</div></div>
+    <div class="col-5 col-md-3"><label class="visually-hidden" for="item-{{ item.id }}">Saldo asignado a {{ item.name }}</label><div class="input-group"><span class="input-group-text">$</span><input id="item-{{ item.id }}" class="form-control text-end" name="item_{{ item.id }}" type="number" min="0" max="9999999999.99" step="0.01" value="{{ item.balance_allocation|floatformat:2 }}" required></div></div>
+  </div>
+  {% empty %}<p class="text-secondary mb-0">Este proyecto aún no tiene ítems. Crea ítems antes de distribuir el saldo.</p>{% endfor %}
+  {% if items %}<div class="d-flex justify-content-end mt-3"><button class="btn btn-success">Guardar reparto</button></div>{% endif %}
+</form>
+{% endblock %}
