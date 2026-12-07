@@ -1,5 +1,5 @@
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -35,6 +35,45 @@ def dashboard(request):
     if item_search:
         items = items.filter(name__icontains=item_search)
     return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
+
+@login_required
+def balance_distribution(request, project_id):
+    project = get_object_or_404(visible_projects(request.user, True), pk=project_id)
+    items = list(project.items.all())
+    errors = []
+    allocations = {item.pk: item.balance_allocation for item in items}
+
+    if request.method == "POST":
+        submitted = {}
+        for item in items:
+            raw = request.POST.get("item_" + str(item.pk), "0").strip().replace(",", ".")
+            try:
+                amount = Decimal(raw)
+            except InvalidOperation:
+                errors.append(f"Ingresa un valor válido para «{item.name}».")
+                continue
+            if not amount.is_finite() or amount < 0 or amount > Decimal("9999999999.99") or amount.as_tuple().exponent < -2:
+                errors.append(f"El valor para «{item.name}» debe ser positivo y tener máximo dos decimales.")
+                continue
+            submitted[item.pk] = amount
+
+        total = sum(submitted.values(), Decimal("0.00"))
+        if project.current_balance >= 0 and total > project.current_balance:
+            errors.append("La distribución supera el saldo actual del proyecto.")
+        if not errors and len(submitted) == len(items):
+            for item in items:
+                item.balance_allocation = submitted[item.pk]
+                item.save(update_fields=["balance_allocation"])
+            messages.success(request, "Distribución del saldo guardada.")
+            return redirect("balance_distribution", project_id=project.pk)
+        allocations.update(submitted)
+
+    total_allocated = sum(allocations.values(), Decimal("0.00"))
+    return render(request, "finances/balance_distribution.html", {
+        "project": project, "items": items, "allocations": allocations,
+        "total_allocated": total_allocated,
+        "unallocated": project.current_balance - total_allocated, "errors": errors,
+    })
 
 @login_required
 def projects(request):
