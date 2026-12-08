@@ -1,8 +1,22 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · Mis Finanzas{% endblock %}
 {% block content %}
+<style>
+.icon-picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:.45rem;max-height:260px;overflow:auto;padding:.25rem}.icon-choice{display:flex;align-items:center;gap:.45rem;min-height:42px;text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.4rem .5rem}.icon-choice span:first-child{font-size:1.25rem}.icon-choice span:last-child{font-size:.75rem;line-height:1.15}.icon-choice.is-selected{border:2px solid var(--green);background:var(--green-soft)}
+</style>
 <div class="row justify-content-center"><div class="col-12 col-lg-8 col-xl-7">
-  <header class="d-flex justify-content-between align-items-center gap-3 mb-3"><div><div class="eyebrow">Completa los datos</div><h1 class="page-title h3 mb-0">{{ title }}</h1></div><a href="javascript:history.back()" class="btn btn-light">Volver</a></header>
-  <div class="card p-3 p-md-4"><form method="post" class="form-stack">{% csrf_token %}{% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}{{ form.non_field_errors }}{% for field in form %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>{% endfor %}<div class="form-actions d-flex justify-content-end pt-2"><button class="btn btn-success px-4">Guardar</button></div></form></div>
+  <header class="d-flex justify-content-between align-items-center gap-3 mb-3"><div><div class="eyebrow">Completa los datos</div><h1 class="page-title h3 mb-0">{{ title }}</h1></div><a href="{{ return_url|default:'javascript:history.back()' }}" class="btn btn-light">Volver</a></header>
+  <div class="card p-3 p-md-4"><form method="post" class="form-stack">{% csrf_token %}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}{% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+  {% for field in form %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.name == "icon" and icon_choices %}
+    {{ field.as_hidden }}<div class="icon-preview mb-2" aria-live="polite"><span id="icon-preview-mark" class="fs-3"></span><span id="icon-preview-label" class="ms-2 text-secondary small"></span></div>
+    <input type="search" class="form-control mb-2" id="icon-search" placeholder="Buscar por categoría" aria-label="Buscar iconos">
+    <div class="icon-picker-grid" id="icon-picker">{% for value, label in icon_choices %}<button type="button" class="icon-choice" data-icon="{{ value }}" data-label="{{ label }}"><span aria-hidden="true">{{ value }}</span><span>{{ label }}</span></button>{% endfor %}</div>
+  {% else %}{{ field }}{% endif %}
+  {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>{% endfor %}
+  <div class="form-actions d-flex justify-content-end pt-2"><button class="btn btn-success px-4">Guardar</button></div></form></div>
 </div></div>
+<script>
+(()=>{const picker=document.getElementById("icon-picker");if(!picker)return;const select=document.getElementById("id_icon");const search=document.getElementById("icon-search");const mark=document.getElementById("icon-preview-mark");const label=document.getElementById("icon-preview-label");select.classList.add("visually-hidden");select.tabIndex=-1;const buttons=[...picker.querySelectorAll(".icon-choice")];function choose(value){select.value=value;const button=buttons.find(x=>x.dataset.icon===value);buttons.forEach(x=>x.classList.toggle("is-selected",x===button));if(button){mark.textContent=button.dataset.icon;label.textContent=button.dataset.label}}picker.addEventListener("click",e=>{const button=e.target.closest(".icon-choice");if(button)choose(button.dataset.icon)});search.addEventListener("input",()=>{const query=search.value.trim().toLocaleLowerCase("es");buttons.forEach(button=>button.hidden=!button.dataset.label.toLocaleLowerCase("es").includes(query))});choose(select.value||buttons[0]?.dataset.icon)})();
+</script>
 {% endblock %}
