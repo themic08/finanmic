@@ -3,6 +3,10 @@ from django.contrib.auth import views as auth_views
 from django.urls import path
 from finances import views
 
+admin.site.site_header = "FinanMic"
+admin.site.site_title = "FinanMic"
+admin.site.index_title = "Administración de FinanMic"
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/login/", auth_views.LoginView.as_view(template_name="registration/login.html"), name="login"),
