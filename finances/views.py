@@ -40,8 +40,14 @@ def dashboard(request):
         items = list(items)
         for item in items:
             item.dashboard_actual = item.dashboard_actual or Decimal("0.00")
-        expenses = [item for item in items if item.kind == FinancialItem.EXPENSE]
-        incomes = [item for item in items if item.kind == FinancialItem.INCOME]
+        expenses = sorted(
+            (item for item in items if item.kind == FinancialItem.EXPENSE),
+            key=lambda item: (-item.available, item.name.casefold()),
+        )
+        incomes = sorted(
+            (item for item in items if item.kind == FinancialItem.INCOME),
+            key=lambda item: (-item.pending, item.name.casefold()),
+        )
     else:
         expenses, incomes = [], []
     expense_totals = {
