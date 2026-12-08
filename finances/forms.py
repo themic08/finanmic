@@ -36,7 +36,7 @@ class MovementForm(forms.ModelForm):
     class Meta:
         model = FinancialMovement
         fields = ["item", "description", "amount", "movement_date", "payment_method", "notes"]
-        widgets = {"movement_date": forms.DateInput(attrs={"type": "date"}), "amount": forms.NumberInput(attrs={"step": "0.01", "min": "0.01"})}
+        widgets = {"movement_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "amount": forms.NumberInput(attrs={"step": "0.01", "min": "0.01"})}
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
