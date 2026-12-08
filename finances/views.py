@@ -3,7 +3,8 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, Sum
+from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.forms import modelformset_factory
 from .forms import ProjectForm, ItemForm, MovementForm
@@ -28,14 +29,32 @@ def dashboard(request):
     recent_movements = movement_queryset(request.user).filter(item__project=project).order_by("-movement_date", "-created_at")[:5] if project else []
     item_type = request.GET.get("item_type", "")
     item_search = request.GET.get("item_search", "").strip()
-    items = project.items.filter(is_active=True).prefetch_related("movements") if project else []
-    if item_type in (FinancialItem.INCOME, FinancialItem.EXPENSE):
-        items = items.filter(kind=item_type)
+    items = project.items.filter(is_active=True).annotate(dashboard_actual=Sum("movements__amount")) if project else []
+    if project:
+        if item_type in (FinancialItem.INCOME, FinancialItem.EXPENSE):
+            items = items.filter(kind=item_type)
+        else:
+            item_type = ""
+        if item_search:
+            items = items.filter(name__icontains=item_search)
+        items = list(items)
+        for item in items:
+            item.dashboard_actual = item.dashboard_actual or Decimal("0.00")
+        expenses = [item for item in items if item.kind == FinancialItem.EXPENSE]
+        incomes = [item for item in items if item.kind == FinancialItem.INCOME]
     else:
-        item_type = ""
-    if item_search:
-        items = items.filter(name__icontains=item_search)
-    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "recent_movements": recent_movements, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
+        expenses, incomes = [], []
+    expense_totals = {
+        "planned": sum((item.planned_amount or Decimal("0.00") for item in expenses), Decimal("0.00")),
+        "actual": sum((item.actual for item in expenses), Decimal("0.00")),
+        "available": sum((item.available for item in expenses), Decimal("0.00")),
+    }
+    income_totals = {
+        "planned": sum((item.planned_amount or Decimal("0.00") for item in incomes), Decimal("0.00")),
+        "actual": sum((item.actual for item in incomes), Decimal("0.00")),
+        "pending": sum((item.pending for item in incomes), Decimal("0.00")),
+    }
+    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "expenses": expenses, "incomes": incomes, "expense_totals": expense_totals, "income_totals": income_totals, "recent_movements": recent_movements, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
 
 @login_required
 def balance_distribution(request, project_id):
@@ -116,20 +135,37 @@ def project_archive(request, project_id):
 def item_create(request):
     form = ItemForm(request.POST or None, user=request.user)
     if form.is_valid():
-        form.save()
+        item = form.save()
         messages.success(request, "Ítem creado.")
-        return redirect("dashboard")
-    return render(request, "finances/form.html", {"form": form, "title": "Nuevo ítem"})
+        return redirect(f"{reverse('dashboard')}?project={item.project_id}")
+    return render(request, "finances/form.html", {"form": form, "title": "Nuevo ítem", "icon_choices": FinancialItem._meta.get_field("icon").choices})
 
 @login_required
 def item_edit(request, item_id):
     item = get_object_or_404(FinancialItem, pk=item_id, project__in=visible_projects(request.user))
     form = ItemForm(request.POST or None, instance=item, user=request.user)
     if form.is_valid():
-        form.save()
+        item = form.save()
         messages.success(request, "Ítem actualizado.")
-        return redirect("dashboard")
-    return render(request, "finances/form.html", {"form": form, "title": "Editar ítem"})
+        return redirect(f"{reverse('dashboard')}?project={item.project_id}")
+    return render(request, "finances/form.html", {"form": form, "title": "Editar ítem", "icon_choices": FinancialItem._meta.get_field("icon").choices})
+
+@login_required
+def item_detail(request, item_id):
+    item = get_object_or_404(
+        FinancialItem.objects.select_related("project").filter(project__in=visible_projects(request.user)),
+        pk=item_id,
+    )
+    chronological = list(movement_queryset(request.user).filter(item=item).order_by("movement_date", "created_at", "pk"))
+    running = item.planned_amount or Decimal("0.00")
+    for movement in chronological:
+        running -= movement.amount
+        movement.balance_after = running
+    movements = list(reversed(chronological))
+    return render(request, "finances/item_detail.html", {
+        "item": item, "project": item.project, "movements": movements,
+        "total_movements": item.actual, "current_item_balance": running,
+    })
 
 @login_required
 def item_archive(request, item_id):
@@ -165,14 +201,29 @@ def movements(request):
 
 @login_required
 def movement_create(request):
+    selected_item_id = request.GET.get("item") or request.POST.get("prefill_item")
+    selected_item = None
+    if selected_item_id:
+        selected_item = get_object_or_404(
+            FinancialItem.objects.select_related("project").filter(
+                project__in=visible_projects(request.user, True), is_active=True
+            ),
+            pk=selected_item_id,
+        )
+    return_to_detail = (request.GET.get("return_to") or request.POST.get("return_to")) == "item_detail"
+    return_url = reverse("item_detail", args=[selected_item.pk]) if return_to_detail and selected_item else (
+        f"{reverse('dashboard')}?project={selected_item.project_id}" if selected_item else reverse("movements")
+    )
+    initial = [{"item": selected_item.pk}] if selected_item else []
     movement_formset = modelformset_factory(
-        FinancialMovement, form=MovementForm, extra=3, can_delete=True,
+        FinancialMovement, form=MovementForm, extra=1, can_delete=True,
         max_num=30, validate_max=True, absolute_max=50,
     )
     formset = movement_formset(
         request.POST or None,
         queryset=FinancialMovement.objects.none(),
         form_kwargs={"user": request.user},
+        initial=initial,
     )
     formset_error = None
     if request.method == "POST" and formset.is_valid():
@@ -185,11 +236,11 @@ def movement_create(request):
                     movement.created_by = request.user
                     movement.save()
             messages.success(request, f"Se registraron {len(movements_to_save)} movimientos.")
-            return redirect("movements")
+            return redirect(return_url)
     return render(request, "finances/movement_bulk_form.html", {
-        "formset": formset,
-        "formset_error": formset_error,
-        "title": "Registrar movimientos",
+        "formset": formset, "formset_error": formset_error,
+        "title": "Registrar movimientos", "selected_item": selected_item,
+        "return_url": return_url, "return_to": "item_detail" if return_to_detail else "",
     })
 
 @login_required
