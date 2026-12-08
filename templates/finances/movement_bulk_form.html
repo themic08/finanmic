@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · Mis Finanzas{% endblock %}
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
   <div>
-    <h1 class="h3 mb-1">{{ title }}</h1>
+    <div class="eyebrow">Registro rápido</div><h1 class="page-title h3 mb-1">{{ title }}</h1>
     <p class="text-secondary mb-0">Agrega varios ingresos o gastos y guárdalos juntos. La fecha de cada fila inicia en hoy.</p>
   </div>
   <a href="{% url 'movements' %}" class="btn btn-light">Volver</a>
-</div>
+</header>
 
 <form method="post" id="movement-formset">
   {% csrf_token %}
@@ -53,7 +53,7 @@
       </div>
     </section>
   </template>
-  <div class="d-flex flex-wrap gap-2 mt-3">
+  <div class="form-actions d-flex flex-wrap gap-2 mt-3">
     <button type="button" class="btn btn-outline-success" id="add-row">+ Añadir otra fila</button>
     <button type="submit" class="btn btn-success ms-md-auto">Guardar movimientos</button>
   </div>
