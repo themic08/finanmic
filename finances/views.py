@@ -143,12 +143,14 @@ def item_create(request):
 @login_required
 def item_edit(request, item_id):
     item = get_object_or_404(FinancialItem, pk=item_id, project__in=visible_projects(request.user))
+    return_to_detail = (request.GET.get("return_to") or request.POST.get("return_to")) == "item_detail"
+    return_url = reverse("item_detail", args=[item.pk]) if return_to_detail else f"{reverse('dashboard')}?project={item.project_id}"
     form = ItemForm(request.POST or None, instance=item, user=request.user)
     if form.is_valid():
-        item = form.save()
+        form.save()
         messages.success(request, "Ítem actualizado.")
-        return redirect(f"{reverse('dashboard')}?project={item.project_id}")
-    return render(request, "finances/form.html", {"form": form, "title": "Editar ítem", "icon_choices": FinancialItem._meta.get_field("icon").choices})
+        return redirect(return_url)
+    return render(request, "finances/form.html", {"form": form, "title": "Editar ítem", "icon_choices": FinancialItem._meta.get_field("icon").choices, "return_to": "item_detail" if return_to_detail else "", "return_url": return_url})
 
 @login_required
 def item_detail(request, item_id):
@@ -246,18 +248,22 @@ def movement_create(request):
 @login_required
 def movement_edit(request, movement_id):
     movement = get_object_or_404(movement_queryset(request.user), pk=movement_id)
+    return_to_detail = (request.GET.get("return_to") or request.POST.get("return_to")) == "item_detail"
+    return_url = reverse("item_detail", args=[movement.item_id]) if return_to_detail else reverse("movements")
     form = MovementForm(request.POST or None, instance=movement, user=request.user)
     if form.is_valid():
         form.save()
         messages.success(request, "Movimiento actualizado.")
-        return redirect("movements")
-    return render(request, "finances/form.html", {"form": form, "title": "Editar movimiento"})
+        return redirect(return_url)
+    return render(request, "finances/form.html", {"form": form, "title": "Editar movimiento", "return_to": "item_detail" if return_to_detail else "", "return_url": return_url})
 
 @login_required
 def movement_delete(request, movement_id):
     movement = get_object_or_404(movement_queryset(request.user), pk=movement_id)
+    return_to_detail = (request.GET.get("return_to") or request.POST.get("return_to")) == "item_detail"
+    return_url = reverse("item_detail", args=[movement.item_id]) if return_to_detail else reverse("movements")
     if request.method == "POST":
         movement.delete()
         messages.success(request, "Movimiento eliminado.")
-        return redirect("movements")
-    return render(request, "finances/confirm_delete.html", {"object": movement})
+        return redirect(return_url)
+    return render(request, "finances/confirm_delete.html", {"object": movement, "return_to": "item_detail" if return_to_detail else "", "return_url": return_url})
