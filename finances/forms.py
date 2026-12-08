@@ -40,6 +40,9 @@ class MovementForm(forms.ModelForm):
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
+        # Django locale formatting can emit dd/mm/yyyy, which HTML date inputs reject.
+        self.fields["movement_date"].localize = False
+        self.fields["movement_date"].widget.is_localized = False
         if not self.instance.pk and not self.is_bound:
             self.initial.setdefault("movement_date", timezone.localdate())
         items = FinancialItem.objects.filter(is_active=True, project__is_active=True)
