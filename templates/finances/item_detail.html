@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}{{ item.name }} · {{ project.name }}{% endblock %}
+{% block title %}{{ item.name }} · {{ project.name }} · FinanMic{% endblock %}
 {% block content %}
 <header class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
   <div class="d-flex gap-3 align-items-start"><span class="item-icon {% if item.kind == 'INCOME' %}item-icon-income{% endif %}" aria-hidden="true">{{ item.icon }}</span><div><div class="eyebrow">{{ project.name }} · {{ item.get_kind_display }}</div><h1 class="page-title h3 mb-1">{{ item.name }}</h1><p class="text-secondary mb-0">{{ item.description }}</p></div></div>
