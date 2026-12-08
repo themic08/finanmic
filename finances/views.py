@@ -47,12 +47,12 @@ def dashboard(request):
     expense_totals = {
         "planned": sum((item.planned_amount or Decimal("0.00") for item in expenses), Decimal("0.00")),
         "actual": sum((item.actual for item in expenses), Decimal("0.00")),
-        "available": sum((item.available for item in expenses), Decimal("0.00")),
+        "available": sum((item.available for item in expenses if item.planned_amount is not None), Decimal("0.00")),
     }
     income_totals = {
         "planned": sum((item.planned_amount or Decimal("0.00") for item in incomes), Decimal("0.00")),
         "actual": sum((item.actual for item in incomes), Decimal("0.00")),
-        "pending": sum((item.pending for item in incomes), Decimal("0.00")),
+        "pending": sum((item.pending for item in incomes if item.planned_amount is not None), Decimal("0.00")),
     }
     return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "expenses": expenses, "incomes": incomes, "expense_totals": expense_totals, "income_totals": income_totals, "recent_movements": recent_movements, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
 
@@ -159,9 +159,12 @@ def item_detail(request, item_id):
         pk=item_id,
     )
     chronological = list(movement_queryset(request.user).filter(item=item).order_by("movement_date", "created_at", "pk"))
-    running = item.planned_amount or Decimal("0.00")
+    running = item.planned_amount if item.planned_amount is not None else Decimal("0.00")
     for movement in chronological:
-        running -= movement.amount
+        if item.planned_amount is None and item.kind == FinancialItem.INCOME:
+            running += movement.amount
+        else:
+            running -= movement.amount
         movement.balance_after = running
     movements = list(reversed(chronological))
     return render(request, "finances/item_detail.html", {
