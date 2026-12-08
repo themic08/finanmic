@@ -1,3 +1,8 @@
-{% extends "base.html" %}{% block title %}{{ title }} · Mis Finanzas{% endblock %}{% block content %}
-<div class="row justify-content-center"><div class="col-12 col-lg-8"><div class="d-flex justify-content-between align-items-center mb-3"><h1 class="h3 mb-0">{{ title }}</h1><a href="javascript:history.back()" class="btn btn-light">Volver</a></div>
-<div class="card p-4"><form method="post">{% csrf_token %}{{ form.non_field_errors }}{% for field in form %}<div class="mb-3"><label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>{% endfor %}<button class="btn btn-success">Guardar</button></form></div></div></div>{% endblock %}
+{% extends "base.html" %}
+{% block title %}{{ title }} · Mis Finanzas{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-12 col-lg-8 col-xl-7">
+  <header class="d-flex justify-content-between align-items-center gap-3 mb-3"><div><div class="eyebrow">Completa los datos</div><h1 class="page-title h3 mb-0">{{ title }}</h1></div><a href="javascript:history.back()" class="btn btn-light">Volver</a></header>
+  <div class="card p-3 p-md-4"><form method="post" class="form-stack">{% csrf_token %}{% if project_id %}<input type="hidden" name="project_id" value="{{ project_id }}">{% endif %}{{ form.non_field_errors }}{% for field in form %}<div class="mb-3"><label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}{% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}</div>{% endfor %}<div class="form-actions d-flex justify-content-end pt-2"><button class="btn btn-success px-4">Guardar</button></div></form></div>
+</div></div>
+{% endblock %}
