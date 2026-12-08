@@ -59,6 +59,25 @@ class Project(models.Model):
     def projected_balance(self):
         return self.current_balance + self.income_pending - self.budget_remaining
 
+ITEM_ICON_CHOICES = [
+    ("🏠", "Hogar"), ("🛒", "Supermercado"), ("🍽️", "Alimentación"), ("🍔", "Restaurante"),
+    ("👕", "Ropa"), ("🩺", "Salud"), ("💊", "Medicamentos"), ("🎓", "Educación"),
+    ("👨‍👩‍👧‍👦", "Familia"), ("🧒", "Hijos"), ("🐾", "Mascotas"), ("🚌", "Transporte"),
+    ("🚗", "Vehículos"), ("⛽", "Combustible"), ("💻", "Tecnología"), ("🌐", "Internet"),
+    ("📱", "Telefonía"), ("💡", "Electricidad"), ("💧", "Agua"), ("🎬", "Entretenimiento"),
+    ("📺", "Suscripciones"), ("🎮", "Videojuegos"), ("⚽", "Deportes"), ("✈️", "Viajes"),
+    ("🏖️", "Vacaciones"), ("🎁", "Regalos"), ("🎉", "Celebraciones"), ("🏦", "Bancos"),
+    ("💳", "Tarjetas"), ("💵", "Efectivo"), ("🤝", "Préstamos"), ("📉", "Deudas"),
+    ("💼", "Sueldo"), ("🧑‍💻", "Trabajo"), ("🏪", "Negocio"), ("🐖", "Ahorros"),
+    ("📈", "Inversiones"), ("🧾", "Impuestos"), ("🏥", "Seguro"), ("🧹", "Limpieza"),
+    ("🛠️", "Mantenimiento"), ("🪑", "Muebles"), ("🏡", "Alquiler"), ("🚕", "Taxi"),
+    ("🚆", "Tren"), ("🛫", "Boletos"), ("☕", "Café"), ("🥦", "Frutas y verduras"),
+    ("🍞", "Panadería"), ("🥩", "Carnicería"), ("🧸", "Juguetes"), ("📚", "Libros"),
+    ("🎭", "Cultura"), ("💇", "Cuidado personal"), ("🧴", "Higiene"), ("📦", "Otros"),
+    ("💰", "Otros ingresos"), ("🔧", "Otros gastos"), ("🍼", "Cuidado infantil"),
+    ("🧳", "Equipaje"), ("🎂", "Cumpleaños"), ("💒", "Boda"), ("🛍️", "Compras"),
+]
+
 class FinancialItem(models.Model):
     INCOME, EXPENSE = "INCOME", "EXPENSE"
     KIND_CHOICES = [(INCOME, "Ingreso"), (EXPENSE, "Gasto")]
@@ -66,6 +85,7 @@ class FinancialItem(models.Model):
     name = models.CharField("nombre", max_length=120)
     kind = models.CharField("tipo", max_length=8, choices=KIND_CHOICES)
     planned_amount = models.DecimalField("presupuesto o ingreso esperado", max_digits=12, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(Decimal("0.00"))])
+    icon = models.CharField("icono", max_length=8, choices=ITEM_ICON_CHOICES, default="📦")
     balance_allocation = models.DecimalField("saldo asignado", max_digits=12, decimal_places=2, default=Decimal("0.00"), validators=[MinValueValidator(Decimal("0.00"))])
     description = models.TextField("descripción", blank=True)
     is_active = models.BooleanField("activo", default=True)
@@ -80,6 +100,8 @@ class FinancialItem(models.Model):
 
     @property
     def actual(self):
+        if hasattr(self, "dashboard_actual"):
+            return self.dashboard_actual or Decimal("0.00")
         return self.movements.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
     @property
