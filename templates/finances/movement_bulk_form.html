@@ -1,105 +1,32 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} · Mis Finanzas{% endblock %}
 {% block content %}
-<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
-  <div>
-    <div class="eyebrow">Registro rápido</div><h1 class="page-title h3 mb-1">{{ title }}</h1>
-    <p class="text-secondary mb-0">Agrega varios ingresos o gastos y guárdalos juntos. La fecha de cada fila inicia en hoy.</p>
-  </div>
-  <a href="{% url 'movements' %}" class="btn btn-light">Volver</a>
+<header class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div><div class="eyebrow">Registro rápido</div><h1 class="page-title h3 mb-1">{{ title }}</h1><p class="text-secondary mb-0">Registra uno o varios movimientos. Cada fecha inicia en hoy.</p></div>
+  <a href="{{ return_url }}" class="btn btn-light">Volver</a>
 </header>
-
+{% if selected_item %}<section class="card p-3 mb-3"><div class="eyebrow">Registro asociado</div><strong>{{ selected_item.project.name }} · {{ selected_item.name }} · {{ selected_item.get_kind_display }}</strong><div class="small text-secondary mt-1">{% if selected_item.kind == 'EXPENSE' %}Saldo disponible{% else %}Saldo pendiente{% endif %}: <span class="money fw-semibold">&dollar;{% if selected_item.kind == 'EXPENSE' %}{{ selected_item.available|floatformat:2 }}{% else %}{{ selected_item.pending|floatformat:2 }}{% endif %}</span></div></section>{% endif %}
 <form method="post" id="movement-formset">
-  {% csrf_token %}
-  {{ formset.management_form }}
-  {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}
-  {% if formset_error %}<div class="alert alert-warning">{{ formset_error }}</div>{% endif %}
-  <div id="movement-rows" class="d-grid gap-3">
-    {% for form in formset %}
-      <section class="card p-3 p-md-4 movement-row">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h2 class="h6 mb-0">Movimiento <span class="row-number">{{ forloop.counter }}</span></h2>
-          <div class="d-none">{{ form.DELETE }}</div>
-          <button type="button" class="btn btn-sm btn-outline-danger remove-row">Quitar</button>
-        </div>
-        {{ form.id }}
-        {% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
-        <div class="row g-3">
-          <div class="col-12 col-md-6"><label class="form-label" for="{{ form.item.id_for_label }}">Ítem</label>{{ form.item }}{% for error in form.item.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          <div class="col-12 col-md-6"><label class="form-label" for="{{ form.description.id_for_label }}">Descripción</label>{{ form.description }}{% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          <div class="col-6 col-md-3"><label class="form-label" for="{{ form.amount.id_for_label }}">Valor ($)</label>{{ form.amount }}{% for error in form.amount.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          <div class="col-6 col-md-3"><label class="form-label" for="{{ form.movement_date.id_for_label }}">Fecha</label>{{ form.movement_date }}{% for error in form.movement_date.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          <div class="col-12 col-md-3"><label class="form-label" for="{{ form.payment_method.id_for_label }}">Medio de pago</label>{{ form.payment_method }}{% for error in form.payment_method.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-          <div class="col-12 col-md-3"><label class="form-label" for="{{ form.notes.id_for_label }}">Observación (opcional)</label>{{ form.notes }}{% for error in form.notes.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
-        </div>
-      </section>
-    {% endfor %}
-  </div>
-  <template id="empty-row-template">
-    <section class="card p-3 p-md-4 movement-row">
-      <div class="d-flex justify-content-between align-items-center mb-3">
-        <h2 class="h6 mb-0">Movimiento <span class="row-number"></span></h2>
-        <div class="d-none">{{ formset.empty_form.DELETE }}</div>
-        <button type="button" class="btn btn-sm btn-outline-danger remove-row">Quitar</button>
-      </div>
-      {{ formset.empty_form.id }}
-      <div class="row g-3">
-        <div class="col-12 col-md-6"><label class="form-label" for="{{ formset.empty_form.item.id_for_label }}">Ítem</label>{{ formset.empty_form.item }}</div>
-        <div class="col-12 col-md-6"><label class="form-label" for="{{ formset.empty_form.description.id_for_label }}">Descripción</label>{{ formset.empty_form.description }}</div>
-        <div class="col-6 col-md-3"><label class="form-label" for="{{ formset.empty_form.amount.id_for_label }}">Valor ($)</label>{{ formset.empty_form.amount }}</div>
-        <div class="col-6 col-md-3"><label class="form-label" for="{{ formset.empty_form.movement_date.id_for_label }}">Fecha</label>{{ formset.empty_form.movement_date }}</div>
-        <div class="col-12 col-md-3"><label class="form-label" for="{{ formset.empty_form.payment_method.id_for_label }}">Medio de pago</label>{{ formset.empty_form.payment_method }}</div>
-        <div class="col-12 col-md-3"><label class="form-label" for="{{ formset.empty_form.notes.id_for_label }}">Observación (opcional)</label>{{ formset.empty_form.notes }}</div>
-      </div>
-    </section>
-  </template>
-  <div class="form-actions d-flex flex-wrap gap-2 mt-3">
-    <button type="button" class="btn btn-outline-success" id="add-row">+ Añadir otra fila</button>
-    <button type="submit" class="btn btn-success ms-md-auto">Guardar movimientos</button>
-  </div>
-  <div class="form-text mt-2">Puedes guardar hasta 30 movimientos a la vez. Las filas vacías se ignoran.</div>
+  {% csrf_token %}{{ formset.management_form }}
+  {% if selected_item %}<input type="hidden" name="prefill_item" value="{{ selected_item.id }}">{% endif %}{% if return_to %}<input type="hidden" name="return_to" value="{{ return_to }}">{% endif %}
+  {% if formset.non_form_errors %}<div class="alert alert-danger">{{ formset.non_form_errors }}</div>{% endif %}{% if formset_error %}<div class="alert alert-warning">{{ formset_error }}</div>{% endif %}
+  <div id="movement-rows" class="d-grid gap-2">
+  {% for form in formset %}<section class="card p-3 movement-row">
+    <div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h6 mb-0">Movimiento <span class="row-number">{{ forloop.counter }}</span></h2><div class="d-none">{{ form.DELETE }}</div><button type="button" class="btn btn-sm btn-outline-danger remove-row">Quitar</button></div>
+    {{ form.id }}{% if form.non_field_errors %}<div class="alert alert-danger py-2">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="row g-2"><div class="col-12 col-md-4"><label class="form-label" for="{{ form.item.id_for_label }}">Ítem</label>{{ form.item }}{% for error in form.item.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-12 col-md-4"><label class="form-label" for="{{ form.description.id_for_label }}">Descripción</label>{{ form.description }}{% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-6 col-md-2"><label class="form-label" for="{{ form.amount.id_for_label }}">Valor ($)</label>{{ form.amount }}{% for error in form.amount.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-6 col-md-2"><label class="form-label" for="{{ form.movement_date.id_for_label }}">Fecha</label>{{ form.movement_date }}{% for error in form.movement_date.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-6 col-md-4"><label class="form-label" for="{{ form.payment_method.id_for_label }}">Medio de pago</label>{{ form.payment_method }}{% for error in form.payment_method.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div>
+    <div class="col-6 col-md-8"><label class="form-label" for="{{ form.notes.id_for_label }}">Observación (opcional)</label>{{ form.notes }}{% for error in form.notes.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}</div></div>
+  </section>{% endfor %}</div>
+  <template id="empty-row-template"><section class="card p-3 movement-row"><div class="d-flex justify-content-between align-items-center mb-2"><h2 class="h6 mb-0">Movimiento <span class="row-number"></span></h2><div class="d-none">{{ formset.empty_form.DELETE }}</div><button type="button" class="btn btn-sm btn-outline-danger remove-row">Quitar</button></div>{{ formset.empty_form.id }}
+  <div class="row g-2"><div class="col-12 col-md-4"><label class="form-label" for="{{ formset.empty_form.item.id_for_label }}">Ítem</label>{{ formset.empty_form.item }}</div><div class="col-12 col-md-4"><label class="form-label" for="{{ formset.empty_form.description.id_for_label }}">Descripción</label>{{ formset.empty_form.description }}</div><div class="col-6 col-md-2"><label class="form-label" for="{{ formset.empty_form.amount.id_for_label }}">Valor ($)</label>{{ formset.empty_form.amount }}</div><div class="col-6 col-md-2"><label class="form-label" for="{{ formset.empty_form.movement_date.id_for_label }}">Fecha</label>{{ formset.empty_form.movement_date }}</div><div class="col-6 col-md-4"><label class="form-label" for="{{ formset.empty_form.payment_method.id_for_label }}">Medio de pago</label>{{ formset.empty_form.payment_method }}</div><div class="col-6 col-md-8"><label class="form-label" for="{{ formset.empty_form.notes.id_for_label }}">Observación (opcional)</label>{{ formset.empty_form.notes }}</div></div></section></template>
+  <div class="card p-3 mt-3 d-flex flex-wrap align-items-center gap-2"><span class="me-auto">Total por registrar: <strong id="movement-total" class="money">&dollar;0.00</strong></span><button type="button" class="btn btn-outline-success" id="add-row">＋ Agregar movimiento</button><button type="submit" id="save-movements" class="btn btn-success">Guardar movimientos</button></div>
+  <div class="form-text mt-2">Hasta 30 movimientos por operación. Las filas vacías se ignoran.</div>
 </form>
 <script>
-(() => {
-  const container = document.getElementById("movement-rows");
-  const totalForms = document.getElementById("id_form-TOTAL_FORMS");
-  const template = document.getElementById("empty-row-template");
-  const today = "{% now 'Y-m-d' %}";
-  const maxForms = 30;
-
-  function refreshRows() {
-    let visible = 0;
-    container.querySelectorAll(".movement-row").forEach((row) => {
-      const deleted = row.querySelector('input[name$="-DELETE"]');
-      if (deleted && deleted.checked) return;
-      visible += 1;
-      row.querySelector(".row-number").textContent = visible;
-    });
-    document.getElementById("add-row").disabled = Number(totalForms.value) >= maxForms;
-  }
-
-  document.getElementById("add-row").addEventListener("click", () => {
-    const index = Number(totalForms.value);
-    if (index >= maxForms) return;
-    const html = template.innerHTML.replaceAll("__prefix__", index);
-    container.insertAdjacentHTML("beforeend", html);
-    totalForms.value = index + 1;
-    const dateInput = container.querySelector(`#id_form-${index}-movement_date`);
-    if (dateInput) dateInput.value = today;
-    refreshRows();
-  });
-
-  container.addEventListener("click", (event) => {
-    const button = event.target.closest(".remove-row");
-    if (!button) return;
-    const row = button.closest(".movement-row");
-    const deleted = row.querySelector('input[name$="-DELETE"]');
-    if (deleted) deleted.checked = true;
-    row.classList.add("d-none");
-    refreshRows();
-  });
-
-  refreshRows();
-})();
+(()=>{const form=document.getElementById("movement-formset"),container=document.getElementById("movement-rows"),totalForms=document.getElementById("id_form-TOTAL_FORMS"),template=document.getElementById("empty-row-template"),today="{% now 'Y-m-d' %}",max=30,add=document.getElementById("add-row"),total=document.getElementById("movement-total");const visibleRows=()=>[...container.querySelectorAll(".movement-row")].filter(row=>!row.querySelector('input[name$="-DELETE"]')?.checked);function refresh(){const rows=visibleRows();rows.forEach((row,i)=>row.querySelector(".row-number").textContent=i+1);container.querySelectorAll(".remove-row").forEach(button=>button.disabled=rows.length<=1);add.disabled=Number(totalForms.value)>=max;const sum=rows.reduce((n,row)=>{const input=row.querySelector('input[name$="-amount"]');return n+(Number(input?.value)||0)},0);total.textContent="$"+sum.toFixed(2)}add.addEventListener("click",()=>{const index=Number(totalForms.value);if(index>=max)return;container.insertAdjacentHTML("beforeend",template.innerHTML.replaceAll("__prefix__",index));totalForms.value=index+1;const date=container.querySelector("#id_form-"+index+"-movement_date");if(date)date.value=today;refresh()});container.addEventListener("click",event=>{const button=event.target.closest(".remove-row");if(!button||visibleRows().length<=1)return;const row=button.closest(".movement-row");row.querySelector('input[name$="-DELETE"]').checked=true;row.classList.add("d-none");refresh()});container.addEventListener("input",event=>{if(event.target.matches('input[name$="-amount"]'))refresh()});form.addEventListener("submit",()=>{const button=document.getElementById("save-movements");button.disabled=true;button.textContent="Guardando…"});refresh();const itemSelect=document.getElementById("id_form-0-item");const description=document.getElementById("id_form-0-description");(description&&itemSelect?.value?description:itemSelect)?.focus()})();
 </script>
 {% endblock %}
