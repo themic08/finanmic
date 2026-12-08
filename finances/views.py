@@ -25,6 +25,7 @@ def dashboard(request):
     project = projects.filter(pk=request.GET.get("project")).first() if request.GET.get("project") else projects.first()
     start, end = parse_date(request.GET.get("start")), parse_date(request.GET.get("end"))
     period = project.totals(start, end) if project else {"income": Decimal("0"), "expense": Decimal("0"), "net": Decimal("0")}
+    recent_movements = movement_queryset(request.user).filter(item__project=project).order_by("-movement_date", "-created_at")[:5] if project else []
     item_type = request.GET.get("item_type", "")
     item_search = request.GET.get("item_search", "").strip()
     items = project.items.filter(is_active=True).prefetch_related("movements") if project else []
@@ -34,7 +35,7 @@ def dashboard(request):
         item_type = ""
     if item_search:
         items = items.filter(name__icontains=item_search)
-    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
+    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "recent_movements": recent_movements, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
 
 @login_required
 def balance_distribution(request, project_id):
