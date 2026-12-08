@@ -1,5 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Inicio · Mis Finanzas{% endblock %}
+{% block title %}Inicio · Mis Finanzas<script>
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll(".dashboard-item-section").forEach(function (section) {
+    const zeroRows = Array.from(section.querySelectorAll("tbody tr[data-item-balance-zero='true']"));
+    const toggle = section.querySelector(".zero-items-toggle");
+    if (!toggle || zeroRows.length === 0) return;
+    let expanded = false;
+    zeroRows.forEach(function (row) { row.hidden = true; });
+    toggle.hidden = false;
+    toggle.textContent = "Ver más (" + zeroRows.length + ")";
+    toggle.addEventListener("click", function () {
+      expanded = !expanded;
+      zeroRows.forEach(function (row) { row.hidden = !expanded; });
+      toggle.textContent = expanded ? "Ver menos" : "Ver más (" + zeroRows.length + ")";
+      toggle.setAttribute("aria-expanded", String(expanded));
+    });
+  });
+});
+</script>
+{% endblock %}
 {% block content %}
 <header class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
   <div><div class="eyebrow">Tu resumen</div><h1 class="page-title h3 mb-1">Resumen financiero</h1><p class="text-secondary mb-0">Tus proyectos y movimientos, en un solo lugar.</p></div>
@@ -31,24 +50,55 @@
 {% if not items %}<div class="card p-4 text-center"><p class="text-secondary mb-3">{% if item_search or item_type %}No se encontraron ítems con esos filtros.{% else %}Aún no hay ítems para este proyecto.{% endif %}</p>{% if item_search or item_type %}<a href="?project={{ project.id }}" class="btn btn-outline-secondary mx-auto">Limpiar filtros</a>{% else %}<a href="{% url 'item_create' %}" class="btn btn-success mx-auto">Crear primer ítem</a>{% endif %}</div>{% else %}
 <style>
 .item-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0}.item-table th,.item-table td{padding:.55rem .45rem;vertical-align:middle;border-bottom:1px solid var(--line)}.item-table th{font-size:.75rem;color:var(--muted);font-weight:650}.item-table tbody tr:nth-child(even){background:var(--surface-soft)}.item-table tfoot td{font-weight:750;border-top:2px solid var(--line);background:var(--surface-soft)}.item-table .icon-cell{text-align:center;width:44px}.item-table .money-cell{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.item-table .item-name-cell{overflow:hidden;text-overflow:ellipsis}.item-table a.item-name{font-weight:650;text-decoration:none}.item-table .row-actions{white-space:nowrap;text-align:center}.item-table .icon-mark{font-size:1.2rem}.item-table .mini-action{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--surface);border:1px solid var(--line);text-decoration:none;font-size:1.05rem}
-@media(max-width:767.98px){.item-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}.item-table,.item-table tbody,.item-table tfoot{display:block}.item-table tbody tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.15rem .4rem;padding:.4rem .35rem;border-bottom:1px solid var(--line)}.item-table tbody td{display:block;min-width:0;padding:.2rem .25rem;border:0;white-space:normal}.item-table tbody td:first-child{grid-column:1/-1}.item-table tbody td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:.65rem;line-height:1.2;margin-bottom:.1rem}.item-table tbody td.item-name-cell{white-space:nowrap}.item-table tbody td.row-actions{text-align:left}.item-table tbody td.row-actions .mini-action{width:30px;height:30px}.item-table tfoot tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:.4rem}.item-table tfoot td{display:block;border:0;padding:.25rem .2rem;white-space:normal}.item-table tfoot td:first-child{grid-column:1/-1}.item-table tfoot td::before{content:attr(data-label);display:block;color:var(--muted);font-size:.65rem;line-height:1.2}.item-table tfoot td:first-child::before{content:none}}
+.mobile-item-icon{display:none}
+@media(max-width:767.98px){
+  .item-table{display:block;width:100%;table-layout:auto}
+  .item-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .item-table tbody,.item-table tfoot{display:block}
+  .item-table tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.3rem .4rem;padding:.5rem .55rem;margin:.35rem 0;border:1px solid var(--line);border-radius:13px;background:var(--surface-soft);box-shadow:0 2px 7px rgba(24,40,46,.04)}
+  .item-table tbody tr:nth-child(even){background:color-mix(in srgb,var(--surface-soft) 72%,var(--blue-soft))}
+  .item-table tbody td{display:block;min-width:0;padding:.15rem .2rem;border:0;white-space:normal}
+  .item-table tbody td.icon-cell{display:none}
+  .item-table tbody td.item-name-cell{grid-column:1;grid-row:1;align-self:center;overflow:visible;text-overflow:clip;white-space:normal}
+  .item-table a.item-name{display:inline;white-space:normal;overflow-wrap:anywhere;font-size:.92rem;line-height:1.25}
+  .mobile-item-icon{display:inline-block;margin-right:.25rem}
+  .item-table tbody td.row-actions{grid-row:1;align-self:center}
+  .item-table tbody td.row-actions[data-action="register"]{grid-column:2}
+  .item-table tbody td.row-actions[data-action="edit"]{grid-column:3}
+  .item-table tbody td.item-metric{grid-row:2;text-align:left;white-space:normal;font-size:.82rem;font-variant-numeric:tabular-nums}
+  .item-table tbody td.item-metric:nth-child(3){grid-column:1}
+  .item-table tbody td.item-metric:nth-child(4){grid-column:2}
+  .item-table tbody td.item-metric:nth-child(5){grid-column:3}
+  .item-table tbody td.item-metric:nth-child(2){grid-column:1}
+  .item-table tbody td.item-metric:nth-child(3){grid-column:2}
+  .item-table tbody td.item-metric:nth-child(4){grid-column:3}
+  .item-table tbody td.item-metric::before{content:attr(data-label);display:block;margin-bottom:.05rem;color:var(--muted);font-size:.64rem;line-height:1.15}
+  .item-table tbody td.row-actions::before{content:none}
+  .item-table tbody td.row-actions .mini-action{width:32px;height:32px;border-radius:9px}
+  .item-table tfoot tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.2rem;padding:.4rem}
+  .item-table tfoot td{display:block;min-width:0;border:0;padding:.25rem .2rem;white-space:normal;font-size:.82rem}
+  .item-table tfoot td:first-child{grid-column:1/-1}
+  .item-table tfoot td::before{content:attr(data-label);display:block;color:var(--muted);font-size:.64rem;line-height:1.15}
+  .item-table tfoot td:first-child::before{content:none}
+  .zero-items-toggle{min-height:34px;padding:.2rem .7rem;font-size:.82rem}
+}
 </style>
-{% if item_type != 'INCOME' %}<h3 class="h6 mt-2 mb-2">Gastos y presupuestos</h3><div class="card p-2 p-md-3 mb-3"><table class="item-table" aria-label="Ítems de gastos">
+{% if item_type != 'INCOME' %}<div id="expense-items-section" class="dashboard-item-section"><h3 class="h6 mt-2 mb-2">Gastos y presupuestos</h3><div class="card p-2 p-md-3 mb-2"><table class="item-table" aria-label="Ítems de gastos">
 <thead><tr><th>Icono</th><th style="width:22%">Nombre del ítem</th><th>Presupuesto</th><th>Gastos realizados</th><th>Saldo disponible</th><th>Registrar gasto</th><th>Editar ítem</th></tr></thead><tbody>
-{% for item in expenses %}<tr><td class="icon-cell" data-label="Icono"><span class="icon-mark" aria-hidden="true">{{ item.icon }}</span></td><td class="item-name-cell" data-label="Nombre"><a class="item-name" href="{% url 'item_detail' item.id %}">{{ item.name }}</a></td>
-<td class="money-cell" data-label="Presupuesto">{% if item.planned_amount is not None %}&dollar;{{ item.planned_amount|floatformat:2 }}{% else %}—{% endif %}</td><td class="money-cell amount-negative" data-label="Gastos realizados">−&dollar;{{ item.actual|floatformat:2 }}</td>
-<td class="money-cell {% if item.planned_amount is not None %}{% if item.available < 0 %}amount-negative fw-bold{% else %}amount-positive{% endif %}{% endif %}" data-label="Saldo disponible">{% if item.planned_amount is not None %}&dollar;{{ item.available|floatformat:2 }}{% if item.available < 0 %} · Excedido{% endif %}{% else %}<span class="text-secondary">Sin límite</span>{% endif %}</td>
-<td class="row-actions" data-label="Registrar gasto"><a class="mini-action" href="{% url 'movement_create' %}?item={{ item.id }}" aria-label="Registrar gasto en {{ item.name }}">＋</a></td><td class="row-actions" data-label="Editar ítem"><a class="mini-action" href="{% url 'item_edit' item.id %}" aria-label="Editar {{ item.name }}">✎</a></td>
+{% for item in expenses %}<tr data-item-balance-zero="{% if item.available == 0 %}true{% else %}false{% endif %}"><td class="icon-cell" data-label="Icono"><span class="icon-mark" aria-hidden="true">{{ item.icon }}</span></td><td class="item-name-cell" data-label="Nombre"><a class="item-name" href="{% url 'item_detail' item.id %}"><span class="mobile-item-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.name }}</a></td>
+<td class="money-cell item-metric" data-label="Presupuesto">{% if item.planned_amount is not None %}&dollar;{{ item.planned_amount|floatformat:2 }}{% else %}—{% endif %}</td><td class="money-cell item-metric amount-negative" data-label="Gastado">−&dollar;{{ item.actual|floatformat:2 }}</td>
+<td class="money-cell item-metric {% if item.planned_amount is not None %}{% if item.available < 0 %}amount-negative fw-bold{% else %}amount-positive{% endif %}{% endif %}" data-label="Saldo disponible">{% if item.planned_amount is not None %}&dollar;{{ item.available|floatformat:2 }}{% if item.available < 0 %} · Excedido{% endif %}{% else %}<span class="text-secondary">Sin límite</span>{% endif %}</td>
+<td class="row-actions" data-action="register" data-label="Registrar gasto"><a class="mini-action" href="{% url 'movement_create' %}?item={{ item.id }}" aria-label="Registrar gasto en {{ item.name }}">＋</a></td><td class="row-actions" data-action="edit" data-label="Editar ítem"><a class="mini-action" href="{% url 'item_edit' item.id %}" aria-label="Editar {{ item.name }}">✎</a></td>
 </tr>{% empty %}<tr><td colspan="7" class="text-secondary text-center py-3">No hay ítems de gasto.</td></tr>{% endfor %}
-</tbody><tfoot><tr><td colspan="2">Totales de gastos</td><td class="money-cell" data-label="Presupuesto total">&dollar;{{ expense_totals.planned|floatformat:2 }}</td><td class="money-cell amount-negative" data-label="Gastos totales">−&dollar;{{ expense_totals.actual|floatformat:2 }}</td><td class="money-cell {% if expense_totals.available < 0 %}amount-negative{% else %}amount-positive{% endif %}" data-label="Saldo total">&dollar;{{ expense_totals.available|floatformat:2 }}</td><td></td><td></td></tr></tfoot></table></div>{% endif %}
-{% if item_type != 'EXPENSE' %}<h3 class="h6 mt-4 mb-2">Ingresos</h3><div class="card p-2 p-md-3"><table class="item-table" aria-label="Ítems de ingresos">
+</tbody><tfoot><tr><td colspan="2">Totales de gastos</td><td class="money-cell" data-label="Presupuesto total">&dollar;{{ expense_totals.planned|floatformat:2 }}</td><td class="money-cell amount-negative" data-label="Gastos totales">−&dollar;{{ expense_totals.actual|floatformat:2 }}</td><td class="money-cell {% if expense_totals.available < 0 %}amount-negative{% else %}amount-positive{% endif %}" data-label="Saldo total">&dollar;{{ expense_totals.available|floatformat:2 }}</td><td></td><td></td></tr></tfoot></table></div><button type="button" class="btn btn-outline-secondary zero-items-toggle" hidden aria-expanded="false"></button></div>{% endif %}
+{% if item_type != 'EXPENSE' %}<div id="income-items-section" class="dashboard-item-section"><h3 class="h6 mt-4 mb-2">Ingresos</h3><div class="card p-2 p-md-3 mb-2"><table class="item-table" aria-label="Ítems de ingresos">
 <thead><tr><th style="width:24%">Ítem</th><th>Ingreso esperado</th><th>Ingresos recibidos</th><th>Saldo pendiente</th><th>Registrar ingreso</th><th>Editar ítem</th></tr></thead><tbody>
-{% for item in incomes %}<tr><td class="item-name-cell"><span class="icon-mark" aria-hidden="true">{{ item.icon }}</span> <a class="item-name" href="{% url 'item_detail' item.id %}">{{ item.name }}</a></td>
-<td class="money-cell" data-label="Ingreso esperado">{% if item.planned_amount is not None %}&dollar;{{ item.planned_amount|floatformat:2 }}{% else %}—{% endif %}</td><td class="money-cell amount-positive" data-label="Ingresos recibidos">+&dollar;{{ item.actual|floatformat:2 }}</td>
-<td class="money-cell {% if item.planned_amount is not None %}{% if item.pending < 0 %}amount-negative fw-bold{% else %}amount-positive{% endif %}{% endif %}" data-label="Saldo pendiente">{% if item.planned_amount is not None %}&dollar;{{ item.pending|floatformat:2 }}{% else %}<span class="text-secondary">Sin meta</span>{% endif %}</td>
-<td class="row-actions" data-label="Registrar ingreso"><a class="mini-action" href="{% url 'movement_create' %}?item={{ item.id }}" aria-label="Registrar ingreso en {{ item.name }}">＋</a></td><td class="row-actions" data-label="Editar ítem"><a class="mini-action" href="{% url 'item_edit' item.id %}" aria-label="Editar {{ item.name }}">✎</a></td>
+{% for item in incomes %}<tr data-item-balance-zero="{% if item.pending == 0 %}true{% else %}false{% endif %}"><td class="item-name-cell"><a class="item-name" href="{% url 'item_detail' item.id %}"><span class="mobile-item-icon" aria-hidden="true">{{ item.icon }}</span>{{ item.name }}</a></td>
+<td class="money-cell item-metric" data-label="Esperado">{% if item.planned_amount is not None %}&dollar;{{ item.planned_amount|floatformat:2 }}{% else %}—{% endif %}</td><td class="money-cell item-metric amount-positive" data-label="Recibido">+&dollar;{{ item.actual|floatformat:2 }}</td>
+<td class="money-cell item-metric {% if item.planned_amount is not None %}{% if item.pending < 0 %}amount-negative fw-bold{% else %}amount-positive{% endif %}{% endif %}" data-label="Saldo pendiente">{% if item.planned_amount is not None %}&dollar;{{ item.pending|floatformat:2 }}{% else %}<span class="text-secondary">Sin meta</span>{% endif %}</td>
+<td class="row-actions" data-action="register" data-label="Registrar ingreso"><a class="mini-action" href="{% url 'movement_create' %}?item={{ item.id }}" aria-label="Registrar ingreso en {{ item.name }}">＋</a></td><td class="row-actions" data-label="Editar ítem"><a class="mini-action" href="{% url 'item_edit' item.id %}" aria-label="Editar {{ item.name }}">✎</a></td>
 </tr>{% empty %}<tr><td colspan="6" class="text-secondary text-center py-3">No hay ítems de ingreso.</td></tr>{% endfor %}
-</tbody><tfoot><tr><td colspan="2">Totales de ingresos</td><td class="money-cell" data-label="Ingreso esperado total">&dollar;{{ income_totals.planned|floatformat:2 }}</td><td class="money-cell amount-positive" data-label="Ingresos totales">+&dollar;{{ income_totals.actual|floatformat:2 }}</td><td class="money-cell {% if income_totals.pending < 0 %}amount-negative{% else %}amount-positive{% endif %}" data-label="Pendiente total">&dollar;{{ income_totals.pending|floatformat:2 }}</td><td></td><td></td></tr></tfoot></table></div>{% endif %}
+</tbody><tfoot><tr><td colspan="2">Totales de ingresos</td><td class="money-cell" data-label="Ingreso esperado total">&dollar;{{ income_totals.planned|floatformat:2 }}</td><td class="money-cell amount-positive" data-label="Ingresos totales">+&dollar;{{ income_totals.actual|floatformat:2 }}</td><td class="money-cell {% if income_totals.pending < 0 %}amount-negative{% else %}amount-positive{% endif %}" data-label="Pendiente total">&dollar;{{ income_totals.pending|floatformat:2 }}</td><td></td><td></td></tr></tfoot></table></div><button type="button" class="btn btn-outline-secondary zero-items-toggle" hidden aria-expanded="false"></button></div>{% endif %}
 {% endif %}</section>
 <section class="mt-5" aria-labelledby="recent-heading"><div class="d-flex justify-content-between align-items-center gap-2 mb-3"><div><div class="eyebrow">Actividad del proyecto</div><h2 id="recent-heading" class="h5 mb-0">Movimientos recientes</h2></div><a href="{% url 'movements' %}?project={{ project.id }}" class="small">Ver todos</a></div>
 <div class="d-grid gap-2">{% for m in recent_movements %}<article class="card movement-row p-3 d-flex flex-row justify-content-between align-items-center"><div class="d-flex align-items-center gap-3 min-w-0"><div class="min-w-0"><div class="fw-semibold text-truncate">{{ m.description }}</div><div class="small text-secondary">{{ m.movement_date|date:'d/m/Y' }} · {{ m.item.name }} · {{ m.get_payment_method_display }}</div></div></div><div class="movement-amount fw-bold money {% if m.item.kind == 'INCOME' %}amount-positive{% else %}amount-negative{% endif %}">{% if m.item.kind == 'INCOME' %}+{% else %}−{% endif %}${{ m.amount|floatformat:2 }}</div></article>{% empty %}<div class="card p-4 text-secondary">Todavía no hay movimientos registrados en este proyecto.</div>{% endfor %}</div></section>
