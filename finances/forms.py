@@ -17,7 +17,7 @@ class ProjectForm(forms.ModelForm):
 class ItemForm(forms.ModelForm):
     class Meta:
         model = FinancialItem
-        fields = ["project", "name", "kind", "planned_amount", "description"]
+        fields = ["project", "name", "kind", "planned_amount", "icon", "description"]
         widgets = {"planned_amount": forms.NumberInput(attrs={"step": "0.01", "min": "0"})}
 
     def __init__(self, *args, user=None, **kwargs):
