@@ -88,8 +88,8 @@
         <input type="hidden" name="transfer_token" value="{{ transfer_token }}">
         <div class="modal-header"><h2 class="modal-title h5" id="budget-transfer-title">Transferir saldo</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
         <div class="modal-body">
-          <div class="mb-3"><label class="form-label" for="transfer-source">Ítem de origen</label><select class="form-select" id="transfer-source" name="source_item" required><option value="" data-available="0">Selecciona un ítem</option>{% for item in transfer_items %}<option value="{{ item.id }}" data-available="{{ item.available }}">{{ item.name }}</option>{% endfor %}</select><div class="form-text">Saldo disponible: <span id="transfer-source-balance">—</span></div></div>
-          <div class="mb-3"><label class="form-label" for="transfer-target">Ítem de destino</label><select class="form-select" id="transfer-target" name="target_item" required><option value="" data-available="0">Selecciona un ítem</option>{% for item in transfer_items %}<option value="{{ item.id }}" data-available="{{ item.available }}">{{ item.name }}</option>{% endfor %}</select><div class="form-text">Saldo disponible: <span id="transfer-target-balance">—</span></div></div>
+          <div class="mb-3"><label class="form-label" for="transfer-source">Ítem de origen</label><select class="form-select" id="transfer-source" name="source_item" required><option value="" data-available="0">Selecciona un ítem</option>{% for item in transfer_items %}<option value="{{ item.id }}" data-available-cents="{{ item.dashboard_available_cents }}">{{ item.name }}</option>{% endfor %}</select><div class="form-text">Saldo disponible: <span id="transfer-source-balance">—</span></div></div>
+          <div class="mb-3"><label class="form-label" for="transfer-target">Ítem de destino</label><select class="form-select" id="transfer-target" name="target_item" required><option value="" data-available="0">Selecciona un ítem</option>{% for item in transfer_items %}<option value="{{ item.id }}" data-available-cents="{{ item.dashboard_available_cents }}">{{ item.name }}</option>{% endfor %}</select><div class="form-text">Saldo disponible: <span id="transfer-target-balance">—</span></div></div>
           <div class="mb-3"><label class="form-label" for="transfer-amount">Valor a transferir</label><input class="form-control" id="transfer-amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
           <div class="small"><div>Nuevo saldo de origen: <strong id="transfer-preview-source">—</strong></div><div>Nuevo saldo de destino: <strong id="transfer-preview-target">—</strong></div></div>
         </div>
@@ -114,7 +114,7 @@ document.addEventListener("DOMContentLoaded", function () {
   };
   const selectedCents = function (select) {
     const option = select.options[select.selectedIndex];
-    return option && option.value ? Math.round(Number(option.dataset.available) * 100) : null;
+    return option && option.value ? Number(option.dataset.availableCents) : null;
   };
   const updatePreview = function () {
     const sourceCents = selectedCents(source);
