@@ -14,15 +14,15 @@
 {% if project %}
 <div class="d-flex justify-content-between align-items-center mb-3"><div><div class="eyebrow">Proyecto seleccionado</div><h2 class="h5 mb-0">{{ project.name }}</h2></div><a href="{% url 'project_edit' project.id %}" class="btn btn-light btn-sm">Editar proyecto</a></div>
 <section aria-label="Resumen financiero" class="row g-3 mb-4">
-  <div class="col-12 col-md-6 col-xl-3"><a href="{% url 'balance_distribution' project.id %}" class="card stat-card stat-green h-100 p-3 text-decoration-none text-reset"><div class="stat-label">Saldo disponible <span aria-hidden="true">↗</span></div><div class="stat-value money {% if project.current_balance < 0 %}amount-negative{% else %}amount-positive{% endif %}">${{ project.current_balance|floatformat:2 }}</div><div class="small text-secondary mt-1">Ver reparto por ítem</div></a></div>
+  <div class="col-12 col-md-6 col-xl-3"><a href="{% url 'balance_distribution' project.id %}" class="card stat-card stat-green h-100 p-3 text-decoration-none text-reset"><div class="stat-label">Saldo disponible <span aria-hidden="true">↗</span></div><div class="stat-value money {% if dashboard_budget_remaining < 0 %}amount-negative{% else %}amount-positive{% endif %}">${{ dashboard_budget_remaining|floatformat:2 }}</div><div class="small text-secondary mt-1">Ver reparto por ítem</div></a></div>
   <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-violet p-3 h-100"><div class="stat-label">Saldo inicial</div><div class="stat-value money">&dollar;{{ project.initial_balance|floatformat:2 }}</div></div></div>
   <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-blue p-3 h-100"><div class="stat-label">Total de ingresos</div><div class="stat-value money amount-positive">${{ project.totals.income|floatformat:2 }}</div><div class="small text-secondary">${{ period.income|floatformat:2 }} en el período</div></div></div>
   <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-coral p-3 h-100"><div class="stat-label">Total de gastos</div><div class="stat-value money amount-negative">${{ project.totals.expense|floatformat:2 }}</div><div class="small text-secondary">${{ period.expense|floatformat:2 }} en el período</div></div></div>
-  <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-violet p-3 h-100"><div class="stat-label">Presupuesto total</div><div class="stat-value money">${{ project.budget_total|floatformat:2 }}</div><div class="small text-secondary">Pendiente: ${{ project.budget_remaining|floatformat:2 }}</div></div></div>
+  <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-violet p-3 h-100"><div class="stat-label">Presupuesto total</div><div class="stat-value money">${{ project.budget_total|floatformat:2 }}</div><div class="small text-secondary">Pendiente: ${{ dashboard_budget_remaining|floatformat:2 }}</div></div></div>
   <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-amber p-3 h-100"><div class="stat-label">Ingresos por recibir</div><div class="stat-value money">${{ project.income_pending|floatformat:2 }}</div></div></div>
   <div class="col-6 col-md-6 col-xl-3"><div class="card stat-card stat-blue p-3 h-100"><div class="stat-label">Saldo proyectado</div><div class="stat-value money">${{ project.projected_balance|floatformat:2 }}</div></div></div>
 </section>
-<section class="mb-4" aria-labelledby="items-heading"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><div class="eyebrow">Organiza tus finanzas</div><h2 id="items-heading" class="h5 mb-0">Ítems y presupuestos</h2></div><a href="{% url 'item_create' %}" class="small">Administrar ítems</a></div>
+<section class="mb-4" aria-labelledby="items-heading"><div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"><div><div class="eyebrow">Organiza tus finanzas</div><h2 id="items-heading" class="h5 mb-0">Ítems y presupuestos</h2></div><div class="d-flex align-items-center gap-2"><a href="{% url 'item_create' %}" class="small">Administrar ítems</a>{% if transfer_items|length > 1 %}<button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#budget-transfer-modal">Transferir saldo</button>{% endif %}</div></div>
 <form method="get" class="card p-3 mb-4"><input type="hidden" name="project" value="{{ project.id }}"><input type="hidden" name="start" value="{{ start|date:'Y-m-d' }}"><input type="hidden" name="end" value="{{ end|date:'Y-m-d' }}"><div class="row g-2 align-items-end">
   <div class="col-12 col-md-5"><label for="item-search" class="form-label">Buscar ítem</label><input id="item-search" class="form-control" type="search" name="item_search" placeholder="Nombre del ítem" value="{{ item_search }}"></div>
   <div class="col-12 col-md-4"><label for="item-type" class="form-label">Tipo</label><select id="item-type" class="form-select" name="item_type"><option value="" {% if not item_type %}selected{% endif %}>Todos</option><option value="INCOME" {% if item_type == 'INCOME' %}selected{% endif %}>Ingresos</option><option value="EXPENSE" {% if item_type == 'EXPENSE' %}selected{% endif %}>Gastos</option></select></div>
@@ -79,6 +79,66 @@
 </tr>{% empty %}<tr><td colspan="6" class="text-secondary text-center py-3">No hay ítems de ingreso.</td></tr>{% endfor %}
 </tbody><tfoot><tr><td colspan="2">Totales de ingresos</td><td class="money-cell" data-label="Ingreso esperado total">&dollar;{{ income_totals.planned|floatformat:2 }}</td><td class="money-cell amount-positive" data-label="Ingresos totales">+&dollar;{{ income_totals.actual|floatformat:2 }}</td><td class="money-cell {% if income_totals.pending < 0 %}amount-negative{% else %}amount-positive{% endif %}" data-label="Pendiente total">&dollar;{{ income_totals.pending|floatformat:2 }}</td><td></td><td></td></tr></tfoot></table></div><button type="button" class="btn btn-outline-secondary zero-items-toggle" hidden aria-expanded="false"></button></div>{% endif %}
 {% endif %}</section>
+{% if transfer_items|length > 1 %}
+<div class="modal fade" id="budget-transfer-modal" tabindex="-1" aria-labelledby="budget-transfer-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{% url 'transfer_budget' project.id %}" id="budget-transfer-form">
+        {% csrf_token %}
+        <input type="hidden" name="transfer_token" value="{{ transfer_token }}">
+        <div class="modal-header"><h2 class="modal-title h5" id="budget-transfer-title">Transferir saldo</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label" for="transfer-source">Ítem de origen</label><select class="form-select" id="transfer-source" name="source_item" required><option value="" data-available="0">Selecciona un ítem</option>{% for item in transfer_items %}<option value="{{ item.id }}" data-available="{{ item.available }}">{{ item.name }}</option>{% endfor %}</select><div class="form-text">Saldo disponible: <span id="transfer-source-balance">—</span></div></div>
+          <div class="mb-3"><label class="form-label" for="transfer-target">Ítem de destino</label><select class="form-select" id="transfer-target" name="target_item" required><option value="" data-available="0">Selecciona un ítem</option>{% for item in transfer_items %}<option value="{{ item.id }}" data-available="{{ item.available }}">{{ item.name }}</option>{% endfor %}</select><div class="form-text">Saldo disponible: <span id="transfer-target-balance">—</span></div></div>
+          <div class="mb-3"><label class="form-label" for="transfer-amount">Valor a transferir</label><input class="form-control" id="transfer-amount" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required></div>
+          <div class="small"><div>Nuevo saldo de origen: <strong id="transfer-preview-source">—</strong></div><div>Nuevo saldo de destino: <strong id="transfer-preview-target">—</strong></div></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button><button type="submit" class="btn btn-success" id="transfer-confirm">Confirmar transferencia</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const modalElement = document.getElementById("budget-transfer-modal");
+  if (!modalElement) return;
+  const source = document.getElementById("transfer-source");
+  const target = document.getElementById("transfer-target");
+  const amount = document.getElementById("transfer-amount");
+  const sourceBalance = document.getElementById("transfer-source-balance");
+  const targetBalance = document.getElementById("transfer-target-balance");
+  const previewSource = document.getElementById("transfer-preview-source");
+  const previewTarget = document.getElementById("transfer-preview-target");
+  const formatMoney = function (cents) {
+    return "$" + new Intl.NumberFormat("es-EC", {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(cents / 100);
+  };
+  const selectedCents = function (select) {
+    const option = select.options[select.selectedIndex];
+    return option && option.value ? Math.round(Number(option.dataset.available) * 100) : null;
+  };
+  const updatePreview = function () {
+    const sourceCents = selectedCents(source);
+    const targetCents = selectedCents(target);
+    const amountCents = amount.value ? Math.round(Number(amount.value) * 100) : null;
+    sourceBalance.textContent = sourceCents === null ? "—" : formatMoney(sourceCents);
+    targetBalance.textContent = targetCents === null ? "—" : formatMoney(targetCents);
+    const canPreview = sourceCents !== null && targetCents !== null && source.value !== target.value && amountCents > 0;
+    previewSource.textContent = canPreview ? formatMoney(sourceCents - amountCents) : "—";
+    previewTarget.textContent = canPreview ? formatMoney(targetCents + amountCents) : "—";
+  };
+  [source, target, amount].forEach(function (field) { field.addEventListener("input", updatePreview); field.addEventListener("change", updatePreview); });
+  document.getElementById("budget-transfer-form").addEventListener("submit", function () {
+    const confirmButton = document.getElementById("transfer-confirm");
+    confirmButton.disabled = true;
+    confirmButton.textContent = "Procesando…";
+  });
+  updatePreview();
+  if (new URLSearchParams(window.location.search).get("transfer") === "1") {
+    bootstrap.Modal.getOrCreateInstance(modalElement).show();
+  }
+});
+</script>
+{% endif %}
 <section class="mt-5" aria-labelledby="recent-heading"><div class="d-flex justify-content-between align-items-center gap-2 mb-3"><div><div class="eyebrow">Actividad del proyecto</div><h2 id="recent-heading" class="h5 mb-0">Movimientos recientes</h2></div><a href="{% url 'movements' %}?project={{ project.id }}" class="small">Ver todos</a></div>
 <div class="d-grid gap-2">{% for m in recent_movements %}<article class="card movement-row p-3 d-flex flex-row justify-content-between align-items-center"><div class="d-flex align-items-center gap-3 min-w-0"><div class="min-w-0"><div class="fw-semibold text-truncate">{{ m.description }}</div><div class="small text-secondary">{{ m.movement_date|date:'d/m/Y' }} · {{ m.item.name }} · {{ m.get_payment_method_display }}</div></div></div><div class="movement-amount fw-bold money {% if m.item.kind == 'INCOME' %}amount-positive{% else %}amount-negative{% endif %}">{% if m.item.kind == 'INCOME' %}+{% else %}−{% endif %}${{ m.amount|floatformat:2 }}</div></article>{% empty %}<div class="card p-4 text-secondary">Todavía no hay movimientos registrados en este proyecto.</div>{% endfor %}</div></section>
 {% else %}<div class="card p-5 text-center"><h2 class="h5">Crea tu primer proyecto</h2><p class="text-secondary">Organiza ingresos, gastos y presupuestos en espacios separados.</p><a href="{% url 'project_create' %}" class="btn btn-success mx-auto">Crear proyecto</a></div>{% endif %}
