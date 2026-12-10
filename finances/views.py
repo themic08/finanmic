@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal, InvalidOperation
+import secrets
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
@@ -30,7 +31,22 @@ def dashboard(request):
     item_type = request.GET.get("item_type", "")
     item_search = request.GET.get("item_search", "").strip()
     items = project.items.filter(is_active=True).annotate(dashboard_actual=Sum("movements__amount")) if project else []
+    transfer_items = []
+    dashboard_budget_remaining = Decimal("0.00")
     if project:
+        transfer_items = list(
+            project.items.filter(is_active=True, kind=FinancialItem.EXPENSE)
+            .annotate(dashboard_actual=Sum("movements__amount"))
+            .order_by("name")
+        )
+        for transfer_item in transfer_items:
+            transfer_item.dashboard_actual = transfer_item.dashboard_actual or Decimal("0.00")
+        dashboard_budget_remaining = sum(
+            (max(item.available, Decimal("0.00")) for item in transfer_items),
+            Decimal("0.00"),
+        )
+        transfer_token = secrets.token_urlsafe(24)
+        request.session["budget_transfer_token"] = transfer_token
         if item_type in (FinancialItem.INCOME, FinancialItem.EXPENSE):
             items = items.filter(kind=item_type)
         else:
@@ -60,7 +76,70 @@ def dashboard(request):
         "actual": sum((item.actual for item in incomes), Decimal("0.00")),
         "pending": sum((item.pending for item in incomes if item.planned_amount is not None), Decimal("0.00")),
     }
-    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "expenses": expenses, "incomes": incomes, "expense_totals": expense_totals, "income_totals": income_totals, "recent_movements": recent_movements, "start": start, "end": end, "item_type": item_type, "item_search": item_search})
+    return render(request, "finances/dashboard.html", {"projects": projects, "project": project, "period": period, "items": items, "expenses": expenses, "incomes": incomes, "expense_totals": expense_totals, "income_totals": income_totals, "recent_movements": recent_movements, "start": start, "end": end, "item_type": item_type, "item_search": item_search, "transfer_items": transfer_items, "dashboard_budget_remaining": dashboard_budget_remaining, "transfer_token": transfer_token if project else ""})
+
+@login_required
+def transfer_budget(request, project_id):
+    project = get_object_or_404(visible_projects(request.user, True), pk=project_id)
+    dashboard_url = f"{reverse('dashboard')}?project={project.pk}"
+    if request.method != "POST":
+        return redirect(dashboard_url)
+
+    submitted_token = request.POST.get("transfer_token", "")
+    expected_token = request.session.pop("budget_transfer_token", "")
+    request.session.modified = True
+    if not submitted_token or submitted_token != expected_token:
+        messages.error(request, "Esta transferencia ya fue enviada o el formulario venció. Revisa los saldos y vuelve a intentarlo.")
+        return redirect(dashboard_url + "&transfer=1")
+
+    try:
+        source_id = int(request.POST.get("source_item", ""))
+        target_id = int(request.POST.get("target_item", ""))
+    except (TypeError, ValueError):
+        messages.error(request, "Selecciona los ítems de origen y destino.")
+        return redirect(dashboard_url + "&transfer=1")
+
+    raw_amount = request.POST.get("amount", "").strip().replace(",", ".")
+    try:
+        amount = Decimal(raw_amount)
+    except (InvalidOperation, ValueError):
+        messages.error(request, "Ingresa un valor válido para transferir.")
+        return redirect(dashboard_url + "&transfer=1")
+    if not amount.is_finite() or amount <= 0 or amount.as_tuple().exponent < -2 or amount > Decimal("9999999999.99"):
+        messages.error(request, "El valor debe ser mayor que cero y tener máximo dos decimales.")
+        return redirect(dashboard_url + "&transfer=1")
+    if source_id == target_id:
+        messages.error(request, "El ítem de origen y el de destino deben ser diferentes.")
+        return redirect(dashboard_url + "&transfer=1")
+
+    expense_items = FinancialItem.objects.filter(
+        project=project, is_active=True, kind=FinancialItem.EXPENSE
+    )
+    with transaction.atomic():
+        locked_items = {
+            item.pk: item
+            for item in expense_items.select_for_update().filter(pk__in=sorted([source_id, target_id])).order_by("pk")
+        }
+        source = locked_items.get(source_id)
+        target = locked_items.get(target_id)
+        if source is None or target is None:
+            messages.error(request, "Selecciona dos ítems de gasto activos de este proyecto.")
+            return redirect(dashboard_url + "&transfer=1")
+        source_available = (source.planned_amount or Decimal("0.00")) - source.actual
+        if amount > max(source_available, Decimal("0.00")):
+            messages.error(request, "El valor supera el saldo disponible del ítem de origen.")
+            return redirect(dashboard_url + "&transfer=1")
+        target_budget = (target.planned_amount or Decimal("0.00")) + amount
+        if target_budget > Decimal("9999999999.99"):
+            messages.error(request, "El presupuesto del ítem de destino supera el límite permitido.")
+            return redirect(dashboard_url + "&transfer=1")
+        source.planned_amount -= amount
+        target.planned_amount = target_budget
+        source.save(update_fields=["planned_amount", "updated_at"])
+        target.save(update_fields=["planned_amount", "updated_at"])
+
+    messages.success(request, "Transferencia de saldo realizada.")
+    return redirect(dashboard_url)
 
 @login_required
 def balance_distribution(request, project_id):
