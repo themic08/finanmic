@@ -41,6 +41,7 @@ def dashboard(request):
         )
         for transfer_item in transfer_items:
             transfer_item.dashboard_actual = transfer_item.dashboard_actual or Decimal("0.00")
+            transfer_item.dashboard_available_cents = int(transfer_item.available * 100)
         dashboard_budget_remaining = sum(
             (max(item.available, Decimal("0.00")) for item in transfer_items),
             Decimal("0.00"),
