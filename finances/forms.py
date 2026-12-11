@@ -1,3 +1,4 @@
+from calendar import monthrange
 from django import forms
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
@@ -5,19 +6,45 @@ from django.db.models import Q
 from django.utils import timezone
 from .models import Project, FinancialItem, FinancialMovement
 
+class OwnerLockedCheckboxSelectMultiple(forms.CheckboxSelectMultiple):
+    owner_id = None
+
+    def create_option(self, name, value, label, selected, index, subindex=None, attrs=None):
+        option = super().create_option(name, value, label, selected, index, subindex=subindex, attrs=attrs)
+        if self.owner_id is not None and str(option["value"]) == str(self.owner_id):
+            option["attrs"]["disabled"] = True
+            option["attrs"]["data-owner"] = "true"
+        return option
+
+
 class ProjectForm(forms.ModelForm):
     class Meta:
         model = Project
         fields = ["name", "description", "start_date", "end_date", "initial_balance", "members"]
-        widgets = {"start_date": forms.DateInput(attrs={"type": "date"}), "end_date": forms.DateInput(attrs={"type": "date"}), "members": forms.SelectMultiple(attrs={"class": "form-select", "size": 7, "aria-label": "Usuarios asignados"})}
+        widgets = {"start_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "end_date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"), "members": OwnerLockedCheckboxSelectMultiple(attrs={"class": "form-check-input"})}
 
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         User = get_user_model()
-        assigned = self.instance.members.values_list("pk", flat=True) if self.instance.pk else []
-        self.fields["members"].queryset = User.objects.filter(Q(is_active=True) | Q(pk__in=assigned)).order_by("first_name", "last_name", "username")
+        self.owner_id = self.instance.owner_id if self.instance.pk else (user.pk if user else None)
+        assigned = set(self.instance.members.values_list("pk", flat=True)) if self.instance.pk else set()
+        if self.owner_id:
+            assigned.add(self.owner_id)
+        self.fields["members"].queryset = User.objects.filter(
+            Q(is_active=True) | Q(pk__in=assigned)
+        ).order_by("first_name", "last_name", "username")
+        self.fields["members"].widget.owner_id = self.owner_id
+        if not self.is_bound:
+            selected_members = list(assigned)
+            if self.owner_id and self.owner_id not in selected_members:
+                selected_members.append(self.owner_id)
+            self.initial["members"] = selected_members
+            if not self.instance.pk:
+                today = timezone.localdate()
+                self.initial.setdefault("start_date", today.replace(day=1))
+                self.initial.setdefault("end_date", today.replace(day=monthrange(today.year, today.month)[1]))
         self.fields["members"].label_from_instance = lambda member: (f"{member.get_full_name()} ({member.get_username()})" if member.get_full_name() else member.get_username())
-        self.fields["members"].help_text = "Busca por nombre o usuario y selecciona uno o varios. El propietario siempre conserva el acceso."
+        self.fields["members"].help_text = "Busca por nombre o usuario. El propietario permanece asignado."
 
 
 class ItemForm(forms.ModelForm):
