@@ -4,6 +4,7 @@ import secrets
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.http import Http404
 from django.db.models import Q, Sum
 from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,9 +14,12 @@ from .models import Project, FinancialItem, FinancialMovement
 
 def visible_projects(user, active=None):
     projects = Project.objects.all()
-    if not user.is_superuser: projects = projects.filter(members=user)
+    if not user.is_superuser: projects = projects.filter(Q(members=user) | Q(owner=user))
     if active is not None: projects = projects.filter(is_active=active)
     return projects.distinct()
+
+def can_manage_project(user, project):
+    return user.is_superuser or project.owner_id == user.pk
 
 def parse_date(value):
     try: return date.fromisoformat(value) if value else None
@@ -192,8 +196,11 @@ def projects(request):
 def project_create(request):
     form = ProjectForm(request.POST or None, user=request.user)
     if form.is_valid():
-        project = form.save()
-        if not request.user.is_superuser: project.members.add(request.user)
+        project = form.save(commit=False)
+        project.owner = request.user
+        project.save()
+        form.save_m2m()
+        project.members.add(request.user)
         messages.success(request, "Proyecto creado.")
         return redirect("dashboard")
     return render(request, "finances/form.html", {"form": form, "title": "Nuevo proyecto"})
@@ -201,9 +208,13 @@ def project_create(request):
 @login_required
 def project_edit(request, project_id):
     project = get_object_or_404(visible_projects(request.user), pk=project_id)
+    if not can_manage_project(request.user, project):
+        raise Http404
     form = ProjectForm(request.POST or None, instance=project, user=request.user)
     if form.is_valid():
         form.save()
+        if project.owner_id:
+            project.members.add(project.owner_id)
         messages.success(request, "Proyecto actualizado.")
         return redirect("projects")
     return render(request, "finances/form.html", {"form": form, "title": "Editar proyecto"})
@@ -211,6 +222,8 @@ def project_edit(request, project_id):
 @login_required
 def project_archive(request, project_id):
     project = get_object_or_404(visible_projects(request.user), pk=project_id)
+    if not can_manage_project(request.user, project):
+        raise Http404
     if request.method == "POST":
         project.is_active = False
         project.save(update_fields=["is_active", "updated_at"])
@@ -269,7 +282,7 @@ def item_archive(request, item_id):
 
 def movement_queryset(user):
     movements = FinancialMovement.objects.select_related("item", "item__project", "created_by")
-    if not user.is_superuser: movements = movements.filter(item__project__members=user)
+    if not user.is_superuser: movements = movements.filter(Q(item__project__members=user) | Q(item__project__owner=user))
     return movements
 
 @login_required
@@ -278,7 +291,7 @@ def movements(request):
     project_id = request.GET.get("project")
     if project_id: qs = qs.filter(item__project_id=project_id)
     items = FinancialItem.objects.filter(is_active=True, project__is_active=True)
-    if not request.user.is_superuser: items = items.filter(project__members=request.user)
+    if not request.user.is_superuser: items = items.filter(Q(project__members=request.user) | Q(project__owner=request.user))
     if project_id: items = items.filter(project_id=project_id)
     items = items.select_related("project").order_by("project__name", "name")
     selected_item = items.filter(pk=request.GET.get("item")).first() if request.GET.get("item") else None

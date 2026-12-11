@@ -11,6 +11,7 @@ class Project(models.Model):
     start_date = models.DateField("fecha de inicio")
     end_date = models.DateField("fecha de finalización", null=True, blank=True)
     is_active = models.BooleanField("activo", default=True)
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="owned_finance_projects", verbose_name="propietario", null=True, blank=True)
     members = models.ManyToManyField(settings.AUTH_USER_MODEL, related_name="finance_projects", verbose_name="usuarios asignados", blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
