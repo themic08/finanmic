@@ -21,6 +21,7 @@ urlpatterns = [
     path("items/<int:item_id>/", views.item_detail, name="item_detail"),
     path("items/<int:item_id>/editar/", views.item_edit, name="item_edit"),
     path("items/<int:item_id>/desactivar/", views.item_archive, name="item_archive"),
+    path("items/<int:item_id>/eliminar/", views.item_delete, name="item_delete"),
     path("proyectos/<int:project_id>/reparto/", views.balance_distribution, name="balance_distribution"),
     path("proyectos/<int:project_id>/transferir-saldo/", views.transfer_budget, name="transfer_budget"),
     path("movimientos/", views.movements, name="movements"),
