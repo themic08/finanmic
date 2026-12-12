@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Eliminar ítem · FinanMic{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-12 col-md-7 col-lg-5"><div class="card p-4">
+  <div class="eyebrow">Confirmación</div><h1 class="page-title h4">Eliminar ítem</h1>
+  <p class="text-secondary">Ítem: <strong>{{ item.name }}</strong> · {{ item.get_kind_display }} · {{ item.project.name }}</p>
+  {% if has_movements %}
+    <div class="alert alert-warning mb-3">Este ítem tiene movimientos registrados y no se puede eliminar para proteger el historial financiero.</div>
+    <a class="btn btn-light" href="{{ return_url }}">Volver al proyecto</a>
+  {% else %}
+    <p class="text-secondary">Este ítem no tiene movimientos. ¿Quieres eliminarlo permanentemente?</p>
+    <form method="post" class="d-grid gap-2 mt-3">{% csrf_token %}
+      <button class="btn btn-danger">Sí, eliminar ítem</button>
+      <a class="btn btn-light" href="{{ return_url }}">Cancelar</a>
+    </form>
+  {% endif %}
+</div></div></div>
+{% endblock %}
