@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import Http404
 from django.db.models import Q, Sum
+from django.db.models.deletion import ProtectedError
 from django.urls import reverse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.forms import modelformset_factory
@@ -279,6 +280,30 @@ def item_archive(request, item_id):
         item.save(update_fields=["is_active", "updated_at"])
         messages.success(request, "Ítem desactivado.")
     return redirect("dashboard")
+
+@login_required
+def item_delete(request, item_id):
+    item = get_object_or_404(
+        FinancialItem.objects.select_related("project").filter(project__in=visible_projects(request.user)),
+        pk=item_id,
+    )
+    return_url = f"{reverse('dashboard')}?project={item.project_id}"
+    has_movements = item.movements.exists()
+    if request.method == "POST":
+        if has_movements:
+            messages.error(request, "No se puede eliminar este ítem porque tiene movimientos. El historial financiero debe conservarse.")
+            return redirect("item_detail", item_id=item.pk)
+        item_name = item.name
+        try:
+            item.delete()
+        except ProtectedError:
+            messages.error(request, "No se puede eliminar este ítem porque tiene movimientos asociados.")
+            return redirect("item_detail", item_id=item.pk)
+        messages.success(request, f"Ítem «{item_name}» eliminado.")
+        return redirect(return_url)
+    return render(request, "finances/confirm_delete_item.html", {
+        "item": item, "has_movements": has_movements, "return_url": return_url,
+    })
 
 def movement_queryset(user):
     movements = FinancialMovement.objects.select_related("item", "item__project", "created_by")
