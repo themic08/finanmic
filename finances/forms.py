@@ -56,7 +56,7 @@ class ItemForm(forms.ModelForm):
     def __init__(self, *args, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         if user and not user.is_superuser:
-            self.fields["project"].queryset = Project.objects.filter(Q(members=user) | Q(owner=user), is_active=True)
+            self.fields["project"].queryset = Project.objects.filter(Q(members=user) | Q(owner=user), is_active=True).distinct()
         self.fields["project"].queryset = self.fields["project"].queryset.order_by("name")
 
     def clean_kind(self):
