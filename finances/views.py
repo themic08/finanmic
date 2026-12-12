@@ -283,7 +283,7 @@ def item_archive(request, item_id):
 def movement_queryset(user):
     movements = FinancialMovement.objects.select_related("item", "item__project", "created_by")
     if not user.is_superuser: movements = movements.filter(Q(item__project__members=user) | Q(item__project__owner=user))
-    return movements
+    return movements.distinct()
 
 @login_required
 def movements(request):
@@ -293,7 +293,7 @@ def movements(request):
     items = FinancialItem.objects.filter(is_active=True, project__is_active=True)
     if not request.user.is_superuser: items = items.filter(Q(project__members=request.user) | Q(project__owner=request.user))
     if project_id: items = items.filter(project_id=project_id)
-    items = items.select_related("project").order_by("project__name", "name")
+    items = items.distinct().select_related("project").order_by("project__name", "name")
     selected_item = items.filter(pk=request.GET.get("item")).first() if request.GET.get("item") else None
     if selected_item: qs = qs.filter(item_id=selected_item.pk)
     start, end = parse_date(request.GET.get("start")), parse_date(request.GET.get("end"))
