@@ -80,7 +80,7 @@ class MovementForm(forms.ModelForm):
             self.initial.setdefault("movement_date", timezone.localdate())
         items = FinancialItem.objects.filter(is_active=True, project__is_active=True)
         if user and not user.is_superuser: items = items.filter(Q(project__members=user) | Q(project__owner=user))
-        self.fields["item"].queryset = items.select_related("project").order_by("project__name", "name")
+        self.fields["item"].queryset = items.distinct().select_related("project").order_by("project__name", "name")
         self.fields["item"].widget.attrs["class"] = "form-select"
         for name in ("description", "amount", "movement_date"):
             self.fields[name].widget.attrs["class"] = "form-control"
